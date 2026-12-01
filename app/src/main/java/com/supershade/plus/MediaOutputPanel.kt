@@ -508,18 +508,3 @@ private fun EqualizerBars(animate: Boolean, color: Color) {
         }
     }
 }
-
-// Fallback entrance modifier for panel elements.
-@Composable
-private fun Modifier.staggerIn(index: Int, distance: androidx.compose.ui.unit.Dp): Modifier {
-    return this
-}
-
-// Clickable modifier for media controls.
-private fun Modifier.squeezeClick(onClick: () -> Unit): Modifier {
-    return this.clickable(
-        interactionSource = MutableInteractionSource(),
-        indication = null,
-        onClick = onClick
-    )
-}
