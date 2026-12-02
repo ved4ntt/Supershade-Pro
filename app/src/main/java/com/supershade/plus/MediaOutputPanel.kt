@@ -2,6 +2,8 @@ package com.supershade.plus
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -104,6 +106,77 @@ object MediaOutputPanel {
 
     fun hide() {
         visible.value = false
+    }
+}
+
+internal data class OutputDevice(
+    val name: String,
+    val kind: Kind,
+    val active: Boolean,
+) {
+    enum class Kind { SPEAKER, WIRED, BLUETOOTH, USB, HDMI }
+}
+
+internal object MediaOutputs {
+    fun volume(context: Context): Float {
+        val am = context.getSystemService(AudioManager::class.java) ?: return 0f
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return 0f
+        return (am.getStreamVolume(AudioManager.STREAM_MUSIC) / max.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun setVolume(context: Context, fraction: Float) {
+        val am = context.getSystemService(AudioManager::class.java) ?: return
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return
+        val target = (fraction.coerceIn(0f, 1f) * max).roundToInt()
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+    }
+
+    fun read(context: Context): List<OutputDevice> {
+        val am = context.getSystemService(AudioManager::class.java) ?: return emptyList()
+        val raw = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val seen = LinkedHashMap<Pair<String, OutputDevice.Kind>, OutputDevice.Kind>()
+        for (info in raw) {
+            val (kind, fallbackName) = when (info.type) {
+                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE -> OutputDevice.Kind.SPEAKER to "Phone speaker"
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_LINE_ANALOG,
+                AudioDeviceInfo.TYPE_LINE_DIGITAL,
+                AudioDeviceInfo.TYPE_AUX_LINE -> OutputDevice.Kind.WIRED to "Wired headphones"
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_HEARING_AID,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_BLE_BROADCAST -> OutputDevice.Kind.BLUETOOTH to "Bluetooth"
+                AudioDeviceInfo.TYPE_USB_DEVICE,
+                AudioDeviceInfo.TYPE_USB_ACCESSORY,
+                AudioDeviceInfo.TYPE_USB_HEADSET -> OutputDevice.Kind.USB to "USB audio"
+                AudioDeviceInfo.TYPE_HDMI,
+                AudioDeviceInfo.TYPE_HDMI_ARC,
+                AudioDeviceInfo.TYPE_HDMI_EARC,
+                AudioDeviceInfo.TYPE_DOCK,
+                AudioDeviceInfo.TYPE_DOCK_ANALOG -> OutputDevice.Kind.HDMI to "HDMI"
+                else -> continue
+            }
+            val name = if (kind == OutputDevice.Kind.SPEAKER) {
+                fallbackName
+            } else {
+                info.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: fallbackName
+            }
+            seen.putIfAbsent(name to kind, kind)
+        }
+        if (seen.isEmpty()) return emptyList()
+        val entries = seen.entries.toList()
+        val activeIndex = entries.indexOfFirst { it.value != OutputDevice.Kind.SPEAKER }.let {
+            if (it >= 0) it else 0
+        }
+        return entries.mapIndexed { index, (key, kind) ->
+            OutputDevice(name = key.first, kind = kind, active = index == activeIndex)
+        }
     }
 }
 

@@ -359,6 +359,25 @@ class ActiveAppsState internal constructor(
     }
 }
 
+private object ShellParsers {
+    private val servicePkgRegex = Regex("""ServiceRecord\{[^}]*\s+u\d+\s+([a-zA-Z0-9._]+)/""")
+
+    fun foregroundPackages(output: String): List<String> {
+        val packages = LinkedHashSet<String>()
+        var currentPkg: String? = null
+        for (line in output.lineSequence()) {
+            val match = servicePkgRegex.find(line)
+            if (match != null) {
+                currentPkg = match.groupValues[1]
+            } else if ("isForeground=true" in line) {
+                currentPkg?.let { packages.add(it) }
+                currentPkg = null
+            }
+        }
+        return packages.toList()
+    }
+}
+
 private object ActiveApps {
     /** Apps that must not be offered for stopping: the shade, the system, and Shizuku (which would end this control). */
     fun hidden(context: Context, pkg: String): Boolean =
