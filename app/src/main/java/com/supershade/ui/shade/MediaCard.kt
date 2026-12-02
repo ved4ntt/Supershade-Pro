@@ -256,18 +256,21 @@ fun AudioOutputChip(
     Surface(
         onClick = {
             haptics.sheetDetent()
-            try {
-                val intent = Intent("com.android.settings.panel.action.MEDIA_OUTPUT").apply {
-                    putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            } catch (_: Exception) {
+            // Plus: the media output panel opens inside the shade; the system's only where there is no shade.
+            if (!com.supershade.plus.MediaOutputPanel.show()) {
                 try {
-                    context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+                    val intent = Intent("com.android.settings.panel.action.MEDIA_OUTPUT").apply {
+                        putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    })
-                } catch (_: Exception) {}
+                    }
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    } catch (_: Exception) {}
+                }
             }
         },
         shape = chipShape,
@@ -287,7 +290,7 @@ fun AudioOutputChip(
                 modifier = Modifier.size(13.dp),
             )
             val displayText = when (theme) {
-                is ShadeTheme.OneUI -> if (currentOutput == "Phone Speaker") "Media output" else currentOutput
+                is ShadeTheme.OneUI -> if (currentOutput == "Phone Speaker") "This Phone" else currentOutput
                 is ShadeTheme.Nothing -> currentOutput.uppercase()
                 is ShadeTheme.Cyberpunk -> currentOutput
                 else -> currentOutput
@@ -569,7 +572,17 @@ fun OneUi9MediaCard(
 ) {
     // Plus: Spicy Lyrics' live activity in place of the card while it sends this song, in every panel style.
     com.supershade.plus.SpicyLiveActivityOr(media.title, media.artist, media.albumArt, onPlayPause, onSkipNext, onSkipPrevious, modifier) {
-        OneUi9MediaCardBody(media, onPlayPause, onSkipNext, onSkipPrevious, onSeek, modifier, mediaCollapsed, onToggleCollapse)
+        // Plus: the player as One UI 9 draws it (wavy colour seek bar, round buttons, art under the text).
+        com.supershade.plus.OneUi9Player(
+            media = media,
+            onPlayPause = onPlayPause,
+            onSkipNext = onSkipNext,
+            onSkipPrevious = onSkipPrevious,
+            onSeek = onSeek,
+            collapsed = mediaCollapsed,
+            onToggleCollapse = onToggleCollapse,
+            modifier = modifier,
+        )
     }
 }
 

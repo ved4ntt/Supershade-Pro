@@ -24,9 +24,25 @@ object PlusSettings {
     const val NOTIFICATION_VIBRATE = "notification_vibrate"
     const val POPUP_ANIMATION = "popup_genie_animation"
     const val BACKDROP_BLUR = "backdrop_blur_percent"
+    const val AMBIENT_GLOW = "ambient_glow"
+    const val PRIVACY_CHIPS = "privacy_chips"
+    const val ACTIVE_APPS = "active_apps_button"
+    const val MINIMAL_SLIDERS = "minimal_sliders"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** The soft colour glow behind the panel's content, taking the playing song's colour. */
+    fun ambientGlow(context: Context) = prefs(context).getBoolean(AMBIENT_GLOW, true)
+
+    /** The camera and microphone "in use" chips under the panel's header. */
+    fun privacyChips(context: Context) = prefs(context).getBoolean(PRIVACY_CHIPS, true)
+
+    /** One UI 9's volume slider stands alone: the sound-mode pad beside it goes (the Sound tile has that). */
+    fun minimalSliders(context: Context) = prefs(context).getBoolean(MINIMAL_SLIDERS, true)
+
+    /** The "active apps" button, and the list of background apps with Stop. */
+    fun activeApps(context: Context) = prefs(context).getBoolean(ACTIVE_APPS, true)
 
     /** Spicy Lyrics' live activity in the shade (with Spicy Lyrics Plus installed). */
     fun spicyLiveActivity(context: Context) = prefs(context).getBoolean(SPICY_LIVE_ACTIVITY, true)

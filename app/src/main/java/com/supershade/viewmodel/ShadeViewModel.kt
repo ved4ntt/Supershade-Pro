@@ -823,6 +823,20 @@ class ShadeViewModel(
         notificationRepo.clearDismissedHistory()
     }
 
+    // --- Plus: active apps ---
+
+    /** The packages whose notifications mark a running foreground service. */
+    fun foregroundServicePackages(): List<String> = notificationRepo.foregroundServicePackages()
+
+    /** Whether commands can be run with Shizuku's privileges. */
+    val canRunPrivileged: Boolean get() = governor.canRunPrivileged
+
+    /** Runs a command with Shizuku's privileges and returns what it printed ("" when it can't run). */
+    suspend fun shellOutput(vararg command: String): String = governor.runShellOutput(*command)
+
+    /** Runs a command with Shizuku's privileges; whether it ran and succeeded. */
+    suspend fun shell(vararg command: String): Boolean = governor.runShell(*command)
+
     // --- Power & Security actions ---
 
     fun lockScreen() {

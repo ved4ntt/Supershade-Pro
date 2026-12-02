@@ -352,7 +352,7 @@ private fun clockText(ms: Long): String {
  * Opens the player: its own now-playing screen where its media session offers one, else the app.
  * Returns whether something opened.
  */
-private fun openPlayerApp(context: android.content.Context, media: com.supershade.domain.media.MediaRepository, player: String?): Boolean {
+internal fun openPlayerApp(context: android.content.Context, media: com.supershade.domain.media.MediaRepository, player: String?): Boolean {
     val session = media.sessionActivity()
     if (session != null && (player == null || player == media.playerPackage())) {
         val sent = runCatching {

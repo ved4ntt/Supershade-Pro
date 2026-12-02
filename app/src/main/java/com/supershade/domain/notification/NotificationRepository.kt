@@ -239,6 +239,17 @@ class NotificationRepository(
         com.supershade.service.NotificationCollector.instance?.refreshNotifications()
     }
 
+    /**
+     * Plus: the packages running a foreground service, which Android marks on the notification the
+     * service must show. This is the list behind "Active apps" when Shizuku isn't there to ask
+     * the system for it.
+     */
+    fun foregroundServicePackages(): List<String> =
+        activeSbns.values
+            .filter { (it.notification.flags and android.app.Notification.FLAG_FOREGROUND_SERVICE) != 0 }
+            .map { it.packageName }
+            .distinct()
+
     fun onNotificationPosted(sbn: StatusBarNotification) {
         activeSbns[sbn.key] = sbn
 

@@ -77,6 +77,46 @@ fun PlusSettingsSection(shizukuConnected: Boolean) {
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            var glow by remember { mutableStateOf(PlusSettings.ambientGlow(context)) }
+            SwitchRow(
+                "Ambient glow",
+                "A soft, slowly drifting colour behind the panel (the playing song's colour), so a dark background still has depth.",
+                glow,
+            ) {
+                glow = it
+                PlusSettings.put(context, PlusSettings.AMBIENT_GLOW, it)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            var privacy by remember { mutableStateOf(PlusSettings.privacyChips(context)) }
+            SwitchRow(
+                "Camera and microphone in use",
+                "Shows a green chip under the header while any app is using the camera or the microphone.",
+                privacy,
+            ) {
+                privacy = it
+                PlusSettings.put(context, PlusSettings.PRIVACY_CHIPS, it)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            var activeApps by remember { mutableStateOf(PlusSettings.activeApps(context)) }
+            SwitchRow(
+                "Active apps",
+                "A button listing the apps running in the background, each with Stop. With Shizuku, Stop ends the app in one tap.",
+                activeApps,
+            ) {
+                activeApps = it
+                PlusSettings.put(context, PlusSettings.ACTIVE_APPS, it)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            var minimal by remember { mutableStateOf(PlusSettings.minimalSliders(context)) }
+            SwitchRow(
+                "Minimal volume slider",
+                "As in One UI 9, the volume slider stands alone: the sound-mode button beside it goes (the Sound tile has that).",
+                minimal,
+            ) {
+                minimal = it
+                PlusSettings.put(context, PlusSettings.MINIMAL_SLIDERS, it)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
             var shadeBlur by remember { mutableIntStateOf(PlusSettings.backdropBlur(context)) }
             SliderRow(
                 "Background blur",
