@@ -1,13 +1,10 @@
 package com.supershade.ui.shade.oneui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,8 +33,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * One UI-style notification content. The surrounding NotificationCard owns the glass
- * surface, app icon, click handling and notification actions; this composable only
- * renders the notification's text hierarchy and expand affordance.
+ * surface, app icon, click handling and notification actions; this composable renders
+ * the notification text hierarchy and expand affordance.
  */
 @Composable
 fun OneUiNotificationBody(
@@ -59,7 +56,6 @@ fun OneUiNotificationBody(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
             .then(
                 if (canExpand) Modifier.clickable(
                     role = Role.Button,
@@ -83,7 +79,6 @@ fun OneUiNotificationBody(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-
             if (hasStatus) {
                 Spacer(Modifier.width(6.dp))
                 if (isPinned) {
@@ -94,8 +89,8 @@ fun OneUiNotificationBody(
                         modifier = Modifier.size(12.dp),
                     )
                 }
-                if (isOngoing) StatusDot(Color(0xFF4598E8), "Ongoing notification")
-                if (isVip) StatusDot(Color(0xFFE5A13A), "Priority notification")
+                if (isOngoing) StatusDot(Color(0xFF4598E8))
+                if (isVip) StatusDot(Color(0xFFE5A13A))
             }
         }
 
@@ -142,31 +137,16 @@ fun OneUiNotificationBody(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-
-        AnimatedVisibility(
-            visible = expanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            // The full notification text is already shown above when expanded.
-            Spacer(Modifier.size(1.dp))
-        }
     }
 }
 
 @Composable
-private fun StatusDot(color: Color, description: String) {
+private fun StatusDot(color: Color) {
     Spacer(Modifier.width(4.dp))
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = Modifier
             .size(6.dp)
             .clip(CircleShape)
-            .then(Modifier),
-    ) {
-        androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = color,
-            shape = CircleShape,
-        ) {}
-    }
+            .background(color),
+    )
 }
