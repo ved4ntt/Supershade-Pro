@@ -110,6 +110,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.core.graphics.drawable.toBitmap
 import com.supershade.ui.theme.LocalShadeShapeScheme
+import com.supershade.ui.shade.oneui.OneUiNotificationBody
+import com.supershade.ui.shade.oneui.oneUiGlow
+import com.supershade.ui.shade.oneui.oneUiPriorityFill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -126,6 +129,8 @@ fun NotificationCard(
     onTogglePin: (() -> Unit)? = null,
     compact: Boolean = false,
     onReply: ((ShadeNotification, String) -> Unit)? = null,
+    /** One UI 8.5 priority notification: the iridescent pastel fill and glow. */
+    priority: Boolean = false,
 ) {
     val context = LocalContext.current
     val haptics = LocalSuperHaptics.current ?: remember(context) { com.supershade.haptics.SuperHaptics(context) }
@@ -149,7 +154,7 @@ fun NotificationCard(
         value = withContext(Dispatchers.IO) {
             try {
                 context.packageManager.getApplicationIcon(notification.packageName)
-                    .toBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)
+                    .toBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
                     .asImageBitmap()
             } catch (_: Exception) { null }
         }
@@ -159,7 +164,7 @@ fun NotificationCard(
         value = withContext(Dispatchers.IO) {
             try {
                 notification.largeIcon?.loadDrawable(context)
-                    ?.toBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                    ?.toBitmap(160, 160, android.graphics.Bitmap.Config.ARGB_8888)
                     ?.asImageBitmap()
             } catch (_: Exception) { null }
         }
@@ -325,16 +330,19 @@ fun NotificationCard(
         val isSwiping = !swipeState.isAtRest
         val cardScale = (1.0f - dragProgress * 0.04f).coerceIn(0.95f, 1.0f)
         val cardAlpha = if (dragProgress > 0.75f) (1f - (dragProgress - 0.75f) * 2.5f).coerceIn(0.4f, 1.0f) else 1.0f
-        val cardElevation = (dragProgress * 8f).dp
+        // One UI glass is translucent: an elevation shadow would show through it, so it stays flat.
+        val cardElevation = if (shadeTheme is ShadeTheme.OneUI) 0.dp else (dragProgress * 8f).dp
         val baseThemeShape = when (shadeTheme) {
             is ShadeTheme.Cyberpunk -> ChamferedCornerShape(10.dp)
             is ShadeTheme.Nothing -> RoundedCornerShape(16.dp)
             is ShadeTheme.Pixel -> RoundedCornerShape(26.dp)
+            is ShadeTheme.OneUI -> RoundedCornerShape(30.dp)
             else -> shapes.card
         }
 
         val dynamicCardShape = if (isSwiping && dragProgress > 0.05f && baseThemeShape is RoundedCornerShape) {
-            RoundedCornerShape(24.dp + (dragProgress * 6f).dp)
+            // One UI keeps its 30dp radius while swiping (24dp would pop the corners in at the first pixel).
+            RoundedCornerShape(if (shadeTheme is ShadeTheme.OneUI) 30.dp else 24.dp + (dragProgress * 6f).dp)
         } else {
             baseThemeShape
         }
@@ -344,8 +352,8 @@ fun NotificationCard(
             is ShadeTheme.Nothing -> BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
             // Plus: on Liquid Glass the card catches the light along its rim, as the tiles do.
             is ShadeTheme.OneUI ->
-                if (com.supershade.ui.theme.LocalBackdropTheme.current == com.supershade.ui.theme.BackdropTheme.LIQUID_GLASS) getCardBorder(alpha = 0.25f)
-                else null // One UI 9: borderless cards
+                if (com.supershade.ui.theme.LocalBackdropTheme.current == com.supershade.ui.theme.BackdropTheme.OPAQUE) null
+                else com.supershade.ui.shade.oneui.oneUiRimBorder() // One UI 8.5: a hairline specular rim on the glass
             is ShadeTheme.Pixel -> null
             else -> getCardBorder(alpha = 0.25f)
         }
@@ -371,6 +379,10 @@ fun NotificationCard(
                     scaleY = cardScale
                     alpha = cardAlpha
                 }
+                .then(
+                    if (priority) Modifier.oneUiGlow(30.dp, 10.dp, 0.8f).oneUiPriorityFill(dynamicCardShape)
+                    else Modifier
+                )
                 .combinedClickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = LocalIndication.current,
@@ -386,15 +398,17 @@ fun NotificationCard(
         ) {
             val hPadding = if (compact) 10.dp else 14.dp
             val vPadding = if (compact) 6.dp else 12.dp
-            val iconBoxSize = if (compact) 30.dp else 38.dp
-            val iconRadius = if (compact) 8.dp else 12.dp
-            val iconImgSize = if (compact) 26.dp else 34.dp
+            val oneUiBig = shadeTheme is ShadeTheme.OneUI && !compact
+            val iconBoxSize = if (compact) 30.dp else if (oneUiBig) 46.dp else 38.dp
+            val iconRadius = if (compact) 8.dp else if (oneUiBig) 16.dp else 12.dp
+            val iconImgSize = if (compact) 26.dp else if (oneUiBig) 42.dp else 34.dp
             val columnSpacing = if (compact) 9.dp else 12.dp
 
             val iconShape = when (shadeTheme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(if (compact) 4.dp else 6.dp)
                 is ShadeTheme.Nothing -> RoundedCornerShape(if (compact) 6.dp else 8.dp)
                 is ShadeTheme.Pixel -> CircleShape
+                is ShadeTheme.OneUI -> if (largeIconBitmap != null) CircleShape else RoundedCornerShape(iconRadius)
                 else -> RoundedCornerShape(iconRadius)
             }
 
@@ -496,7 +510,25 @@ fun NotificationCard(
                         }
                     }
 
-                    // Content column: App header (name · time, expand chevron), Title, Text body
+                    if (shadeTheme is ShadeTheme.OneUI && !compact) {
+                        // One UI 8.5: bold title + time on the first line, the text under it, a chevron on the right.
+                        OneUiNotificationBody(
+                            title = displayTitle,
+                            text = displayText,
+                            time = postTimeLabel,
+                            appName = if (notification.isConversation && notification.conversationTitle != null)
+                                "$appName \u00B7 ${notification.conversationTitle}" else appName,
+                            expanded = expanded,
+                            canExpand = notification.actions.isNotEmpty() || notification.picture != null || displayText.length > 50,
+                            isPinned = isPinned,
+                            isOngoing = notification.isOngoing,
+                            isVip = notification.isVipAlert,
+                            onToggleExpand = {
+                                haptics.lightTap()
+                                expanded = !expanded
+                            },
+                        )
+                    } else // Content column: App header (name · time, expand chevron), Title, Text body
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
