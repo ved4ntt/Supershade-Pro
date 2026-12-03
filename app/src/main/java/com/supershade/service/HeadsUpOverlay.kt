@@ -159,6 +159,9 @@ class HeadsUpOverlay(
     private var currentView: ComposeView? = null
     private var currentLifecycleOwner: HeadsUpLifecycleOwner? = null
     private var currentDismissToken: Any? = null
+
+    /** Plus: the pop-up is on its way out: the card plays its exit, then the window goes. */
+    private val leaving = androidx.compose.runtime.mutableStateOf(false)
     /** Plus: the media pop-up was pinned, so it stays up (through song changes) until let go or swiped away. */
     private var mediaPinned: Boolean
         get() = com.supershade.plus.PopupPin.value
@@ -303,7 +306,7 @@ class HeadsUpOverlay(
             val token = Any()
             currentDismissToken = token
             handler.postDelayed({
-                if (currentDismissToken === token) dismissCurrent()
+                if (currentDismissToken === token) dismissAnimated()
             }, autoDismissMs)
         }
     }
@@ -398,7 +401,7 @@ class HeadsUpOverlay(
                                         // Let go: it leaves a few seconds later, as an unpinned one does.
                                         val letGo = Any()
                                         currentDismissToken = letGo
-                                        handler.postDelayed({ if (currentDismissToken === letGo) dismissCurrent() }, 3_000L)
+                                        handler.postDelayed({ if (currentDismissToken === letGo) dismissAnimated() }, 3_000L)
                                     }
                                 },
                             ) {
@@ -434,7 +437,7 @@ class HeadsUpOverlay(
             currentDismissToken = token
             if (!mediaPinned) {
                 handler.postDelayed({
-                    if (currentDismissToken === token) dismissCurrent()
+                    if (currentDismissToken === token) dismissAnimated()
                 }, autoDismissMs)
             }
         }
@@ -467,7 +470,19 @@ class HeadsUpOverlay(
         }
     }
 
+    /**
+     * Plus: takes the pop-up away with its exit animation (it slides up, shrinks a touch and
+     * fades), then removes the window. It used to vanish the instant the timer ran out. The
+     * removal runs on the view itself, so a touch that pauses the timer can't strand the window.
+     */
+    private fun dismissAnimated() {
+        val view = currentView ?: return
+        leaving.value = true
+        view.postDelayed({ if (currentView === view) dismissCurrent() }, 240L)
+    }
+
     private fun dismissCurrent() {
+        leaving.value = false
         // Plus: the next pop-up starts unable to take focus again.
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
@@ -554,9 +569,24 @@ class HeadsUpOverlay(
 
         // Plus: out from behind the camera, as a window comes out of the macOS Dock.
         AnimatedVisibility(
-            visible = visible,
+            visible = visible && !leaving.value,
             modifier = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) Modifier.genieReveal() else Modifier,
-            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
+            // Plus: drops in on a spring with a touch of scale (from the top centre), and leaves the same way back.
+            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else
+                slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { -it } +
+                    fadeIn(tween(180)) +
+                    androidx.compose.animation.scaleIn(
+                        spring(dampingRatio = 0.82f, stiffness = 420f),
+                        initialScale = 0.92f,
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                    ),
+            exit = androidx.compose.animation.slideOutVertically(tween(220)) { -it / 2 } +
+                androidx.compose.animation.fadeOut(tween(180)) +
+                androidx.compose.animation.scaleOut(
+                    tween(200),
+                    targetScale = 0.94f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                ),
         ) {
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)
@@ -567,14 +597,15 @@ class HeadsUpOverlay(
             val cardBorder = when (theme) {
                 is ShadeTheme.Cyberpunk -> BorderStroke(1.dp, Color(0xFF00F0FF).copy(alpha = 0.50f))
                 is ShadeTheme.Nothing -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-                is ShadeTheme.OneUI -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+                // Plus: One UI 9's pop-up has no border.
+                is ShadeTheme.OneUI -> null
                 else -> getCardBorder(alpha = 0.35f)
             }
             val cardBg = when {
                 isAmoled -> Color(0xF005070A)
                 theme is ShadeTheme.Cyberpunk -> Color(0xEB060A14)
                 theme is ShadeTheme.Nothing -> Color(0xEB0A0B0E)
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (theme is ShadeTheme.OneUI) 0.94f else 0.84f)
             }
             Card(
                 shape = cardShape,
@@ -582,7 +613,7 @@ class HeadsUpOverlay(
                     containerColor = cardBg,
                 ),
                 border = cardBorder,
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (theme is ShadeTheme.OneUI) 6.dp else 10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .displayCutoutPadding()
@@ -1057,9 +1088,24 @@ class HeadsUpOverlay(
 
         // Plus: out from behind the camera, as a window comes out of the macOS Dock.
         AnimatedVisibility(
-            visible = visible,
+            visible = visible && !leaving.value,
             modifier = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) Modifier.genieReveal() else Modifier,
-            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
+            // Plus: drops in on a spring with a touch of scale (from the top centre), and leaves the same way back.
+            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else
+                slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { -it } +
+                    fadeIn(tween(180)) +
+                    androidx.compose.animation.scaleIn(
+                        spring(dampingRatio = 0.82f, stiffness = 420f),
+                        initialScale = 0.92f,
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                    ),
+            exit = androidx.compose.animation.slideOutVertically(tween(220)) { -it / 2 } +
+                androidx.compose.animation.fadeOut(tween(180)) +
+                androidx.compose.animation.scaleOut(
+                    tween(200),
+                    targetScale = 0.94f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                ),
         ) {
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)

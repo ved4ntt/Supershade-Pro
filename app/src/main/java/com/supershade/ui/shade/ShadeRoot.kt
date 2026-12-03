@@ -87,6 +87,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import com.supershade.plus.staggerIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.supershade.settings.SplitGestureMode
@@ -138,6 +139,21 @@ fun ShadeRoot(
 
     val context = LocalContext.current
     var showPowerMenu by remember { mutableStateOf(false) }
+
+    // Plus: the One UI 9 layer: which parts are on, the active apps list (and its sheet), and the
+    // colour of the playing song for the ambient glow.
+    val plusAmbient = remember { com.supershade.plus.PlusSettings.ambientGlow(context) }
+    val plusPrivacy = remember { com.supershade.plus.PlusSettings.privacyChips(context) }
+    val plusActiveApps = remember { com.supershade.plus.PlusSettings.activeApps(context) }
+    var showActiveApps by remember { mutableStateOf(false) }
+    val activeApps = com.supershade.plus.rememberActiveApps(
+        foregroundPackages = { viewModel.foregroundServicePackages() },
+        canRunPrivileged = { viewModel.canRunPrivileged },
+        shellOutput = { cmd -> viewModel.shellOutput(*cmd) },
+        shell = { cmd -> viewModel.shell(*cmd) },
+        enabled = plusActiveApps,
+    )
+    val ambientTint = remember(state.media?.albumArt) { com.supershade.plus.albumTint(state.media?.albumArt) }
 
     val categoryCounts by remember {
         derivedStateOf {
@@ -317,7 +333,13 @@ fun ShadeRoot(
     val backdropTheme = state.backdropTheme
 
     BackHandler(enabled = state.isOpen) {
-        if (showPowerMenu) {
+        if (com.supershade.plus.MediaOutputPanel.visible.value) {
+            haptics.sheetDetent()
+            com.supershade.plus.MediaOutputPanel.hide()
+        } else if (showActiveApps) {
+            haptics.sheetDetent()
+            showActiveApps = false
+        } else if (showPowerMenu) {
             haptics.sheetDetent()
             showPowerMenu = false
         } else if (state.isHistorySheetOpen) {
@@ -569,6 +591,10 @@ fun ShadeRoot(
                             },
                     )
  {
+                        // Plus: soft drifting colour behind everything, so a dark background has depth.
+                        if (plusAmbient && opacity < 0.99f && !isAmoled) {
+                            com.supershade.plus.AmbientGlow(tint = ambientTint)
+                        }
                         if (backdropTheme == BackdropTheme.LIQUID_GLASS) {
                             Box(
                                 modifier = Modifier
@@ -597,7 +623,7 @@ fun ShadeRoot(
                         ) {
                         // Top Status Bar (Clock, Battery, Lock, Settings, Power, Edit)
                         Box(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().staggerIn(0),
                         ) {
                             val onOpenEditAction: () -> Unit = {
                                 isEditingTiles = !isEditingTiles
@@ -651,6 +677,16 @@ fun ShadeRoot(
                                     onLockScreen = { viewModel.lockScreen() },
                                 )
                             }
+                        }
+
+                        // Plus: what is in use (camera, microphone) and the active apps button, under the header.
+                        if (plusPrivacy || plusActiveApps) {
+                            com.supershade.plus.PlusStatusStrip(
+                                apps = activeApps,
+                                onOpenActiveApps = { showActiveApps = true },
+                                showPrivacy = plusPrivacy,
+                                modifier = Modifier.staggerIn(1),
+                            )
                         }
 
                         // Active View Content
@@ -1341,6 +1377,31 @@ fun ShadeRoot(
                     )
                 }
             }
+
+            // Plus: the active apps list, over the panel
+            AnimatedVisibility(
+                visible = showActiveApps,
+                enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f), initialScale = 0.94f),
+                exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
+            ) {
+                com.supershade.plus.ActiveAppsSheet(
+                    apps = activeApps,
+                    onDismiss = { showActiveApps = false },
+                    onLeftShade = {
+                        showActiveApps = false
+                        onDismiss()
+                    },
+                )
+            }
+
+            // Plus: the media output panel (what plays, its volume and where), inside the shade
+            com.supershade.plus.MediaOutputHost(
+                media = state.media,
+                onPlayPause = { viewModel.mediaPlayPause() },
+                onSkipNext = { viewModel.mediaSkipNext() },
+                onSkipPrevious = { viewModel.mediaSkipPrevious() },
+                onLeftShade = { onDismiss() },
+            )
 
             // Quick Power Menu Dialog (Overlaid on top of shade panel)
             AnimatedVisibility(

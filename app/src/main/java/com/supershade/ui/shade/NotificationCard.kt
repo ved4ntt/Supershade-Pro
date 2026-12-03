@@ -345,7 +345,7 @@ fun NotificationCard(
             // Plus: on Liquid Glass the card catches the light along its rim, as the tiles do.
             is ShadeTheme.OneUI ->
                 if (com.supershade.ui.theme.LocalBackdropTheme.current == com.supershade.ui.theme.BackdropTheme.LIQUID_GLASS) getCardBorder(alpha = 0.25f)
-                else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                else null // One UI 9: borderless cards
             is ShadeTheme.Pixel -> null
             else -> getCardBorder(alpha = 0.25f)
         }

@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.supershade.plus.staggerIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -258,7 +259,7 @@ fun QuickSettingsGrid(
                             tileShape = tileShape,
                             onClick = { onTileClick(wifiTile) },
                             onLongClick = onTileLongClick?.let { cb -> { cb(wifiTile) } },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).staggerIn(2),
                         )
                         ConnectivityWideCard(
                             tile = btTile,
@@ -266,7 +267,7 @@ fun QuickSettingsGrid(
                             tileShape = tileShape,
                             onClick = { onTileClick(btTile) },
                             onLongClick = onTileLongClick?.let { cb -> { cb(btTile) } },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).staggerIn(3),
                         )
                     }
 
@@ -282,7 +283,7 @@ fun QuickSettingsGrid(
                                 tileShape = tileShape,
                                 onClick = { onTileClick(airplaneTile) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(airplaneTile) } },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).staggerIn(4),
                             )
                             ConnectivityWideCard(
                                 tile = hotspotTile,
@@ -290,7 +291,7 @@ fun QuickSettingsGrid(
                                 tileShape = tileShape,
                                 onClick = { onTileClick(hotspotTile) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(hotspotTile) } },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).staggerIn(5),
                             )
                         }
                     } else if (airplaneTile != null || hotspotTile != null) {
@@ -305,7 +306,7 @@ fun QuickSettingsGrid(
                                 tileShape = tileShape,
                                 onClick = { onTileClick(secondary) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(secondary) } },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().staggerIn(4),
                             )
                         }
                     }
@@ -325,13 +326,14 @@ fun QuickSettingsGrid(
                     onRemoveTile = onRemoveTile,
                 )
             } else {
-                displayedTiles.chunked(colCount).forEach { rowTiles ->
+                displayedTiles.chunked(colCount).forEachIndexed { rowIdx, rowTiles ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (colCount >= 5) 6.dp else 8.dp),
                     ) {
-                        rowTiles.forEach { tile ->
-                            Box(modifier = Modifier.weight(1f)) {
+                        rowTiles.forEachIndexed { colIdx, tile ->
+                            // Plus: the tiles arrive one after another.
+                            Box(modifier = Modifier.weight(1f).staggerIn(6 + rowIdx + colIdx)) {
                                 TileCard(
                                     tile = tile,
                                     theme = theme,
