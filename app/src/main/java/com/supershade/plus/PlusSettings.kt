@@ -28,6 +28,8 @@ object PlusSettings {
     const val PRIVACY_CHIPS = "privacy_chips"
     const val ACTIVE_APPS = "active_apps_button"
     const val MINIMAL_SLIDERS = "minimal_sliders"
+    const val ONEUI_VERTICAL_SLIDERS = "oneui_vertical_sliders"
+    const val ONEUI_CATEGORY_TABS = "oneui_category_tabs"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -40,6 +42,12 @@ object PlusSettings {
 
     /** One UI 9's volume slider stands alone: the sound-mode pad beside it goes (the Sound tile has that). */
     fun minimalSliders(context: Context) = prefs(context).getBoolean(MINIMAL_SLIDERS, true)
+
+    /** One UI 8.5 quick panel with tall vertical sliders on the left and wide pills on the right. */
+    fun oneUiVerticalSliders(context: Context) = prefs(context).getBoolean(ONEUI_VERTICAL_SLIDERS, false)
+
+    /** The category tabs above the One UI 8.5 notification panel (the stock panel has none). */
+    fun oneUiCategoryTabs(context: Context) = prefs(context).getBoolean(ONEUI_CATEGORY_TABS, false)
 
     /** The "active apps" button, and the list of background apps with Stop. */
     fun activeApps(context: Context) = prefs(context).getBoolean(ACTIVE_APPS, true)
