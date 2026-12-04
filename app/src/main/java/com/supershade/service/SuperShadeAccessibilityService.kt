@@ -85,7 +85,8 @@ class SuperShadeAccessibilityService : AccessibilityService() {
         // Show peek cards for incoming notifications when shade is closed.
         notificationRepo.newNotifications
             .onEach { notification ->
-                if (!shadeViewModel.state.value.isOpen) {
+                // Not while SuperShade is switched off: this service stays enabled in Accessibility.
+                if (isSuperShadeActive && !shadeViewModel.state.value.isOpen) {
                     headsUpOverlay.show(notification)
                 }
             }

@@ -102,6 +102,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import com.supershade.ui.shade.AudioOutputChip
+import com.supershade.ui.shade.oneui.OneUiHeadsUpBody
+import com.supershade.ui.shade.oneui.oneUiGlow
+import com.supershade.ui.shade.oneui.oneUiHeadsUpCorner
 import com.supershade.ui.theme.ChamferedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +135,10 @@ import com.supershade.ui.theme.ShadeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -159,6 +166,24 @@ class HeadsUpOverlay(
     private var currentView: ComposeView? = null
     private var currentLifecycleOwner: HeadsUpLifecycleOwner? = null
     private var currentDismissToken: Any? = null
+
+    /**
+     * Whether SuperShade is switched on. The accessibility service outlives the on/off switch, so
+     * without this a pop-up still came up for every notification while SuperShade was off.
+     */
+    @Volatile private var active = true
+    private var lastShownKey: String? = null
+    private var lastShownAtMs = 0L
+    private val activeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    init {
+        settings?.isActive
+            ?.onEach { on ->
+                active = on
+                if (!on) handler.post { dismissCurrent() }
+            }
+            ?.launchIn(activeScope)
+    }
 
     /** Plus: the pop-up is on its way out: the card plays its exit, then the window goes. */
     private val leaving = androidx.compose.runtime.mutableStateOf(false)
@@ -209,6 +234,13 @@ class HeadsUpOverlay(
      * Displays a peek card for [notification].
      */
     fun show(notification: ShadeNotification, autoDismissMs: Long = 4_500L) {
+        if (!active) return
+        // The shade service and the accessibility service both listen; one notification, one pop-up
+        // (a second show() would tear the first down and replay its entrance: a visible flicker).
+        val nowMs = android.os.SystemClock.uptimeMillis()
+        if (notification.key == lastShownKey && nowMs - lastShownAtMs < 1_200L) return
+        lastShownKey = notification.key
+        lastShownAtMs = nowMs
         handler.post {
             dismissCurrent()
             val owner = HeadsUpLifecycleOwner()
@@ -228,7 +260,7 @@ class HeadsUpOverlay(
 
                     val isAmoled = activeDarkMode == DarkThemeMode.AMOLED
                     val themeWrapper: @Composable (@Composable () -> Unit) -> Unit = when (activeTheme) {
-                        ShadeTheme.Pixel -> { content -> PixelShadeTheme(isAmoled = isAmoled, content = content) }
+                        ShadeTheme.Pixel -> { content -> PixelShadeTheme(isAmoled = isAmoled, darkThemeMode = activeDarkMode, content = content) }
                         ShadeTheme.PureMaterial -> { content ->
                             PureMaterialShadeTheme(
                                 isAmoled = isAmoled,
@@ -250,7 +282,7 @@ class HeadsUpOverlay(
                                 content = content,
                             )
                         }
-                        else -> { content -> OneUiShadeTheme(isAmoled = isAmoled, content = content) }
+                        else -> { content -> OneUiShadeTheme(isAmoled = isAmoled, darkThemeMode = activeDarkMode, content = content) }
                     }
 
                     val superHaptics = remember { SuperHaptics(context) }
@@ -321,6 +353,7 @@ class HeadsUpOverlay(
         onSkipPrevious: () -> Unit,
         autoDismissMs: Long = 6_000L,
     ) {
+        if (!active) return
         // Plus: remembered so a pinned pop-up comes back after a notification's.
         lastMedia = { showMedia(media, onPlayPause, onSkipNext, onSkipPrevious, autoDismissMs) }
         handler.post {
@@ -343,7 +376,7 @@ class HeadsUpOverlay(
 
                     val isAmoled = activeDarkMode == DarkThemeMode.AMOLED
                     val themeWrapper: @Composable (@Composable () -> Unit) -> Unit = when (activeTheme) {
-                        ShadeTheme.Pixel -> { content -> PixelShadeTheme(isAmoled = isAmoled, content = content) }
+                        ShadeTheme.Pixel -> { content -> PixelShadeTheme(isAmoled = isAmoled, darkThemeMode = activeDarkMode, content = content) }
                         ShadeTheme.PureMaterial -> { content ->
                             PureMaterialShadeTheme(
                                 isAmoled = isAmoled,
@@ -365,7 +398,7 @@ class HeadsUpOverlay(
                                 content = content,
                             )
                         }
-                        else -> { content -> OneUiShadeTheme(isAmoled = isAmoled, content = content) }
+                        else -> { content -> OneUiShadeTheme(isAmoled = isAmoled, darkThemeMode = activeDarkMode, content = content) }
                     }
 
                     val superHaptics = remember { SuperHaptics(context) }
@@ -526,7 +559,7 @@ class HeadsUpOverlay(
             value = withContext(Dispatchers.IO) {
                 try {
                     ctx.packageManager.getApplicationIcon(notification.packageName)
-                        .toBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)
+                        .toBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
                         .asImageBitmap()
                 } catch (_: Exception) { null }
             }
@@ -535,7 +568,7 @@ class HeadsUpOverlay(
             value = withContext(Dispatchers.IO) {
                 try {
                     notification.largeIcon?.loadDrawable(ctx)
-                        ?.toBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                        ?.toBitmap(160, 160, android.graphics.Bitmap.Config.ARGB_8888)
                         ?.asImageBitmap()
                 } catch (_: Exception) { null }
             }
@@ -591,7 +624,7 @@ class HeadsUpOverlay(
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)
                 is ShadeTheme.Nothing -> RoundedCornerShape(14.dp)
-                is ShadeTheme.OneUI -> RoundedCornerShape(26.dp)
+                is ShadeTheme.OneUI -> RoundedCornerShape(oneUiHeadsUpCorner(notification.actions.isNotEmpty()))
                 else -> RoundedCornerShape(28.dp)
             }
             val cardBorder = when (theme) {
@@ -602,6 +635,7 @@ class HeadsUpOverlay(
                 else -> getCardBorder(alpha = 0.35f)
             }
             val cardBg = when {
+                theme is ShadeTheme.OneUI && !isSettingsMode && replyingAction == null -> Color.Transparent // the pill draws its own glass
                 isAmoled -> Color(0xF005070A)
                 theme is ShadeTheme.Cyberpunk -> Color(0xEB060A14)
                 theme is ShadeTheme.Nothing -> Color(0xEB0A0B0E)
@@ -613,17 +647,24 @@ class HeadsUpOverlay(
                     containerColor = cardBg,
                 ),
                 border = cardBorder,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (theme is ShadeTheme.OneUI) 6.dp else 10.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (theme is ShadeTheme.OneUI) 0.dp else 10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .displayCutoutPadding()
                     .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = if (theme is ShadeTheme.OneUI) 14.dp else 6.dp)
                     .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
                     .graphicsLayer {
                         val maxDelta = max(abs(offsetX.value) / (dismissThresholdPx * 1.5f), abs(offsetY.value) / (hideThresholdPx * 2f))
                         alpha = (1f - maxDelta).coerceIn(0f, 1f)
                     }
+                    .then(
+                        // One UI 8.5: messages and urgent alerts glow (iridescent), drawn behind the pill.
+                        if (theme is ShadeTheme.OneUI && !isSettingsMode && replyingAction == null &&
+                            (notification.isConversation || notification.isVipAlert || notification.otpCode != null)
+                        ) Modifier.oneUiGlow(oneUiHeadsUpCorner(notification.actions.isNotEmpty()), 12.dp, 0.9f)
+                        else Modifier
+                    )
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -843,6 +884,27 @@ class HeadsUpOverlay(
                             }
                         }
                     }
+                } else if (theme is ShadeTheme.OneUI && replyingAction == null) {
+                    // ---- ONE UI 8.5 POP-UP: a compact pill, or a card with the actions along the bottom ----
+                    OneUiHeadsUpBody(
+                        title = notification.title.ifBlank { appName },
+                        text = notification.text,
+                        appName = appName,
+                        appIcon = appIcon,
+                        largeIcon = largeIcon,
+                        priority = notification.isConversation || notification.isVipAlert || notification.otpCode != null,
+                        actions = notification.actions,
+                        onAction = { action ->
+                            haptics.tileToggleOn()
+                            onPauseAutoDismiss()
+                            if (action.replyInput != null) {
+                                replyingAction = action
+                            } else {
+                                com.supershade.plus.PendingLaunch.send(ctx, action.pendingIntent)
+                                onHide()
+                            }
+                        },
+                    )
                 } else {
                     // ---- STANDARD PEEK NOTIFICATION CARD ----
                     Column(
