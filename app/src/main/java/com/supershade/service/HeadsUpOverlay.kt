@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -589,6 +590,8 @@ class HeadsUpOverlay(
 
         var visible by remember { mutableStateOf(false) }
         var isSettingsMode by remember { mutableStateOf(false) }
+        // One UI 8.5: the pill opens into the card with its actions (press and hold, or pull it down).
+        var expandedPill by remember { mutableStateOf(false) }
         var replyingAction by remember { mutableStateOf<NotificationAction?>(null) }
         var replyText by remember { mutableStateOf("") }
 
@@ -624,7 +627,7 @@ class HeadsUpOverlay(
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)
                 is ShadeTheme.Nothing -> RoundedCornerShape(14.dp)
-                is ShadeTheme.OneUI -> RoundedCornerShape(oneUiHeadsUpCorner(notification.actions.isNotEmpty()))
+                is ShadeTheme.OneUI -> RoundedCornerShape(oneUiHeadsUpCorner(expandedPill))
                 else -> RoundedCornerShape(28.dp)
             }
             val cardBorder = when (theme) {
@@ -650,6 +653,12 @@ class HeadsUpOverlay(
                 elevation = CardDefaults.cardElevation(defaultElevation = if (theme is ShadeTheme.OneUI) 0.dp else 10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    // The One UI pill is only as wide as it needs to be, centred; the open card is full width.
+                    .then(
+                        if (theme is ShadeTheme.OneUI && !expandedPill && !isSettingsMode && replyingAction == null)
+                            Modifier.wrapContentWidth(Alignment.CenterHorizontally)
+                        else Modifier
+                    )
                     .displayCutoutPadding()
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = if (theme is ShadeTheme.OneUI) 14.dp else 6.dp)
@@ -662,7 +671,7 @@ class HeadsUpOverlay(
                         // One UI 8.5: messages and urgent alerts glow (iridescent), drawn behind the pill.
                         if (theme is ShadeTheme.OneUI && !isSettingsMode && replyingAction == null &&
                             (notification.isConversation || notification.isVipAlert || notification.otpCode != null)
-                        ) Modifier.oneUiGlow(oneUiHeadsUpCorner(notification.actions.isNotEmpty()), 12.dp, 0.9f)
+                        ) Modifier.oneUiGlow(oneUiHeadsUpCorner(expandedPill), 12.dp, 0.9f)
                         else Modifier
                     )
                     .pointerInput(Unit) {
@@ -677,7 +686,7 @@ class HeadsUpOverlay(
                                     isLongPressed = true
                                     haptics.sheetDetent()
                                     onPauseAutoDismiss()
-                                    isSettingsMode = true
+                                    if (theme is ShadeTheme.OneUI) expandedPill = true else isSettingsMode = true
                                 }
                             }
 
@@ -734,7 +743,17 @@ class HeadsUpOverlay(
 
                                 if (isDragging && !isSettingsMode && replyingAction == null) {
                                     change.consume()
-                                    scope.launch {
+                                    if (theme is ShadeTheme.OneUI && !expandedPill && curY > viewConfig.touchSlop * 4f && curY > abs(curX)) {
+                                        // Pulled down: the pill opens into the card with its actions.
+                                        expandedPill = true
+                                        isLongPressed = true
+                                        haptics.sheetDetent()
+                                        onPauseAutoDismiss()
+                                        scope.launch {
+                                            offsetY.snapTo(0f)
+                                            offsetX.snapTo(0f)
+                                        }
+                                    } else if (!expandedPill) scope.launch {
                                         // Allow upward dragging (curY <= 0) and horizontal dragging
                                         offsetY.snapTo(curY.coerceAtMost(0f))
                                         offsetX.snapTo(curX)
@@ -894,6 +913,8 @@ class HeadsUpOverlay(
                         largeIcon = largeIcon,
                         priority = notification.isConversation || notification.isVipAlert || notification.otpCode != null,
                         actions = notification.actions,
+                        expanded = expandedPill,
+                        onOpenSettings = { isSettingsMode = true },
                         onAction = { action ->
                             haptics.tileToggleOn()
                             onPauseAutoDismiss()

@@ -151,6 +151,7 @@ class NotificationRepository(
             channelId == other.channelId &&
             otpCode == other.otpCode &&
             isVipAlert == other.isVipAlert &&
+            messageLines == other.messageLines &&
             (largeIcon == null) == (other.largeIcon == null) &&
             (picture == null) == (other.picture == null) &&
             actions.map { it.label } == other.actions.map { it.label }

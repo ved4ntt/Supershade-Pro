@@ -209,6 +209,7 @@ class ShadeWindowManager(
         if (overlayView != null) {
             // Shown again while it was still closing: the blur comes back with it.
             rampBlur(blurTarget, 220L)
+            attachStatusBarBlocker()
             if (!viewModel.state.value.isOpen) {
                 viewModel.open(expandQs = expandQs)
             }

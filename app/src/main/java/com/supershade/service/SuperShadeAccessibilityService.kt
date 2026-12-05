@@ -211,7 +211,10 @@ class SuperShadeAccessibilityService : AccessibilityService() {
                         val yVelocity = velocityTracker?.yVelocity ?: 0f
 
                         // LineageOS & Good Lock QuickStar horizontal status bar scrub for brightness
-                        val isHorizontalScrub = deltaX > (22f * density) && deltaX > (kotlin.math.abs(deltaY) * 1.75f)
+                        // Only a clearly sideways swipe scrubs brightness. A slightly diagonal pull from a corner used to
+                        // count as a scrub and then could never open the shade, which looked like "nothing happens".
+                        val isHorizontalScrub = deltaX > (40f * density) && deltaX > (kotlin.math.abs(deltaY) * 3f) &&
+                            kotlin.math.abs(deltaY) < (12f * density)
                         if (!triggered && (isBrightnessScrubbing || isHorizontalScrub)) {
                             isBrightnessScrubbing = true
                             val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(1)
@@ -228,8 +231,8 @@ class SuperShadeAccessibilityService : AccessibilityService() {
                             return@setOnTouchListener true
                         }
 
-                        val isFlingDown = !isBrightnessScrubbing && yVelocity > (750f * density) && deltaY > (8f * density) && deltaY > deltaX
-                        val isStandardPull = !isBrightnessScrubbing && deltaY > dragThreshold && deltaY > deltaX * 1.05f
+                        val isFlingDown = !isBrightnessScrubbing && yVelocity > (750f * density) && deltaY > (8f * density) && deltaY > deltaX * 0.8f
+                        val isStandardPull = !isBrightnessScrubbing && deltaY > dragThreshold && deltaY > deltaX * 0.8f
 
                         // Fluid pull trigger: downward fling or standard downward gesture (> 46 degrees)
                         if (!triggered && (isFlingDown || isStandardPull)) {

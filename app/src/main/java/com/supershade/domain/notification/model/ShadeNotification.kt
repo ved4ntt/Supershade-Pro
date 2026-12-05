@@ -30,6 +30,8 @@ data class ShadeNotification(
     val isOngoing: Boolean = false,
     val otpCode: String? = null,
     val isVipAlert: Boolean = false,
+    /** Every message of a conversation (or line of an inbox-style notification), oldest first. */
+    val messageLines: List<String> = emptyList(),
 )
 
 data class NotificationAction(
@@ -78,6 +80,27 @@ fun StatusBarNotification.toShadeNotification(category: ShadeCategory): ShadeNot
         extras.containsKey(Notification.EXTRA_MESSAGES) ||
         !conversationTitle.isNullOrBlank()
 
+    // All the messages of a conversation, not just the newest one the notification's text carries.
+    val isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
+    val messageLines: List<String> = try {
+        @Suppress("DEPRECATION")
+        val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        val parsed = if (raw != null) {
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw).mapNotNull { m ->
+                val t = m.text?.toString()?.trim().orEmpty()
+                if (t.isEmpty()) null else {
+                    val sender = m.senderPerson?.name?.toString()?.trim().orEmpty()
+                    if (sender.isNotEmpty() && isGroupConversation) "$sender: $t" else t
+                }
+            }
+        } else emptyList()
+        if (parsed.isNotEmpty()) parsed
+        else extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString().trim() }?.filter { it.isNotEmpty() }.orEmpty()
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
     return ShadeNotification(
         key = key,
         packageName = packageName,
@@ -110,5 +133,6 @@ fun StatusBarNotification.toShadeNotification(category: ShadeCategory): ShadeNot
         isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) || !isClearable,
         otpCode = com.supershade.domain.notification.OtpDetector.extractOtp(rawTitle, rawText, rawSubText),
         isVipAlert = com.supershade.domain.notification.OtpDetector.isVipAlert(rawTitle, rawText, rawSubText),
+        messageLines = messageLines,
     )
 }
