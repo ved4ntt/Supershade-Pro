@@ -88,6 +88,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import com.supershade.plus.staggerIn
+import com.supershade.ui.shade.oneui.OneUiGlassTheme
+import com.supershade.ui.shade.oneui.OneUiHeader
+import com.supershade.ui.shade.oneui.OneUiShadePage
+import com.supershade.ui.shade.oneui.OneUiTogetherContent
+import com.supershade.ui.shade.oneui.oneUiPanelBrush
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.supershade.settings.SplitGestureMode
@@ -368,16 +378,24 @@ fun ShadeRoot(
         LocalShadeShapeScheme provides shapeScheme,
         LocalBackdropTheme provides backdropTheme,
     ) {
+        // One UI 8.5 look: thin glass over the window blur (not for the Opaque backdrop).
+        val oneUiMode = state.theme == ShadeTheme.OneUI && backdropTheme != BackdropTheme.OPAQUE
         // Plus: Liquid Glass turns the cards to glass inside the theme.
         val glassWrapper: @Composable (@Composable () -> Unit) -> Unit = { content ->
-            themeWrapper { com.supershade.plus.LiquidGlass(backdropTheme == BackdropTheme.LIQUID_GLASS, content) }
+            themeWrapper {
+                if (oneUiMode) OneUiGlassTheme(content)
+                else com.supershade.plus.LiquidGlass(backdropTheme == BackdropTheme.LIQUID_GLASS, content)
+            }
         }
         glassWrapper {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Dimmer scrim — tapping it dismisses the shade.
                 // In AOSP/OneUI, scrim smoothly fades out in real time as the shade is pulled up.
                 val opacity = state.backdropOpacity.coerceIn(0.20f, 1.00f)
+                val blurOnRoot by com.supershade.plus.BlurSupport.enabled.collectAsState()
                 val baseScrimAlpha = when {
+                    // One UI 8.5: the blurred wallpaper is the look, so the scrim stays barely there.
+                    oneUiMode && opacity < 0.99f -> if (blurOnRoot) 0.08f else 0.30f
                     opacity >= 0.99f -> 0.70f
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> (opacity * 0.36f).coerceIn(0.12f, 0.45f)
                     else -> (opacity * 0.65f).coerceIn(0.25f, 0.75f)
@@ -428,7 +446,9 @@ fun ShadeRoot(
                     // Plus: Liquid Glass keeps the panel itself thin (a touch denser at the top), so
                     // the blur shows through; it goes dense where the window blur isn't available.
                     val blurOn by com.supershade.plus.BlurSupport.enabled.collectAsState()
-                    val panelBrush: Brush = if (backdropTheme == BackdropTheme.LIQUID_GLASS && opacity < 0.99f && !isAmoled) {
+                    val panelBrush: Brush = if (oneUiMode && opacity < 0.99f && !isAmoled) {
+                        oneUiPanelBrush(MaterialTheme.colorScheme.surface, opacity, blurOn)
+                    } else if (backdropTheme == BackdropTheme.LIQUID_GLASS && opacity < 0.99f && !isAmoled) {
                         com.supershade.plus.glassPanelBrush(MaterialTheme.colorScheme.surface, opacity, blurOn)
                     } else {
                         androidx.compose.ui.graphics.SolidColor(glassBackdrop)
@@ -476,7 +496,8 @@ fun ShadeRoot(
                                     val isTouchOverScrollableFeed = !isTouchInHomeBarZone &&
                                                                     down.position.y >= headerZonePx &&
                                                                     down.position.y <= (size.height - bottomHomeZonePx) &&
-                                                                    (hasNotifications || (isTogether && !isQsExpanded))
+                                                                    (hasNotifications || (isTogether && !isQsExpanded) ||
+                                                                     (state.theme == ShadeTheme.OneUI && state.activePanel == ShadePanel.QUICK_SETTINGS))
 
                                     while (true) {
                                         val event = awaitPointerEvent()
@@ -592,10 +613,10 @@ fun ShadeRoot(
                     )
  {
                         // Plus: soft drifting colour behind everything, so a dark background has depth.
-                        if (plusAmbient && opacity < 0.99f && !isAmoled) {
+                        if (plusAmbient && !oneUiMode && opacity < 0.99f && !isAmoled) {
                             com.supershade.plus.AmbientGlow(tint = ambientTint)
                         }
-                        if (backdropTheme == BackdropTheme.LIQUID_GLASS) {
+                        if (backdropTheme == BackdropTheme.LIQUID_GLASS && !oneUiMode) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -617,8 +638,13 @@ fun ShadeRoot(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .displayCutoutPadding()
-                                .statusBarsPadding()
+                                .then(
+                                    if (state.theme == ShadeTheme.OneUI) {
+                                        // One UI 8.5 puts the carrier row inside the status-bar zone itself.
+                                        Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                    } else Modifier.displayCutoutPadding()
+                                )
+                                .then(if (state.theme == ShadeTheme.OneUI) Modifier else Modifier.statusBarsPadding())
                                 .navigationBarsPadding(),
                         ) {
                         // Top Status Bar (Clock, Battery, Lock, Settings, Power, Edit)
@@ -638,7 +664,30 @@ fun ShadeRoot(
                                 }
                             }
 
-                            if (state.theme == ShadeTheme.Pixel) {
+                            if (state.theme == ShadeTheme.OneUI) {
+                                OneUiHeader(
+                                    statusBar = state.statusBar,
+                                    quickProgress = {
+                                        if (isTogether) 1f
+                                        else (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                                    },
+                                    isEditing = isEditingTiles,
+                                    onOpenPowerMenu = { showPowerMenu = true },
+                                    onOpenEdit = onOpenEditAction,
+                                    onOpenSettings = {
+                                        try {
+                                            val intent = Intent(context, com.supershade.MainActivity::class.java).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(intent)
+                                            onDismiss()
+                                        } catch (_: Exception) {}
+                                    },
+                                    onOpenDeviceSettings = { onDismiss() },
+                                    onLockScreen = { viewModel.lockScreen() },
+                                    onDismissShade = onDismiss,
+                                )
+                            } else if (state.theme == ShadeTheme.Pixel) {
                                 PixelHeader(
                                     statusBar = state.statusBar,
                                     isEditing = isEditingTiles,
@@ -692,7 +741,20 @@ fun ShadeRoot(
                         // Active View Content
                         // TOGETHER mode: single unified vertical feed (One UI 8/9 style)
                         // Separate modes: fluid horizontal panel slide
-                        if (isTogether) {
+                        if (isTogether && state.theme == ShadeTheme.OneUI) {
+                            OneUiTogetherContent(
+                                state = state,
+                                viewModel = viewModel,
+                                isQsExpanded = isQsExpanded,
+                                isEditing = isEditingTiles,
+                                mediaCollapsed = mediaCollapsed,
+                                onToggleMediaCollapse = { mediaCollapsed = !mediaCollapsed },
+                                nestedScroll = nestedScrollConnection,
+                                onTileClick = handleTileClick,
+                                onDismissShade = onDismiss,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else if (isTogether) {
                             // ── TOGETHER MODE: QS tiles on top, notifications below, one scrollable feed ──
                             Column(
                                 modifier = Modifier
@@ -934,7 +996,20 @@ fun ShadeRoot(
                                         scaleY = 1f - kotlin.math.abs(clampedOffset) * 0.025f
                                     }
                             ) {
-                                if (page == 0) {
+                                if (state.theme == ShadeTheme.OneUI) {
+                                    OneUiShadePage(
+                                        page = page,
+                                        state = state,
+                                        viewModel = viewModel,
+                                        isEditing = isEditingTiles,
+                                        mediaCollapsed = mediaCollapsed,
+                                        onToggleMediaCollapse = { mediaCollapsed = !mediaCollapsed },
+                                        nestedScroll = nestedScrollConnection,
+                                        onTileClick = handleTileClick,
+                                        onDismissShade = onDismiss,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else if (page == 0) {
                                     Column(modifier = Modifier.fillMaxSize()) {
                                         // Media playback card (if active)
                                     state.media?.let { media ->
@@ -1351,7 +1426,7 @@ fun ShadeRoot(
                         onClearUndo = { viewModel.clearUndoNotification() },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 36.dp),
+                            .padding(bottom = if (oneUiMode) 104.dp else 36.dp),
                     )
                 }
             }

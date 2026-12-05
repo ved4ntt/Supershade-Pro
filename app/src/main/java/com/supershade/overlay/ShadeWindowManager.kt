@@ -138,8 +138,10 @@ class ShadeWindowManager(
                     BackdropTheme.BLURRY -> (45 * density).toInt().coerceIn(120, 160)
                     else -> ((15f + (opacity * 34f)) * density).toInt().coerceIn(35, 160)
                 }
+                // One UI 8.5's panel is blurred much harder than the other themes (the wallpaper reads as soft colour).
+                val oneUiBoost = if (viewModel.state.value.theme == com.supershade.ui.theme.ShadeTheme.OneUI) 1.55f else 1f
                 // Plus: Settings → SuperShade Plus → Background blur scales it (0 = none, 200 = twice).
-                (stock * com.supershade.plus.PlusSettings.backdropBlur(context) / 100f).toInt().coerceIn(0, 280)
+                (stock * oneUiBoost * com.supershade.plus.PlusSettings.backdropBlur(context) / 100f).toInt().coerceIn(0, 280)
             }
             // Already showing: settle to the new strength. Otherwise show() eases it in.
             if (overlayView != null && hideJob == null) rampBlur(blurTarget, 200L)
