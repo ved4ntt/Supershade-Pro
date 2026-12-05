@@ -123,6 +123,15 @@ class ShadeWindowManager(
                     applyBackdropTheme(backdrop, opacity)
                 }
         }
+        // The blur behind the shade follows the panel as it is pulled up, so it is gone with the panel.
+        scope.launch {
+            com.supershade.plus.ShadeDragLink.fraction.collect { f ->
+                if (overlayView != null && hideJob == null && blurTarget > 0 && blurAnimator?.isRunning != true) {
+                    val keep = (1f - f * 2.2f).coerceIn(0f, 1f)
+                    applyBlurRadius((blurTarget * keep).toInt())
+                }
+            }
+        }
     }
 
     private fun applyBackdropTheme(backdrop: BackdropTheme, opacity: Float = 0.78f) {
@@ -273,12 +282,15 @@ class ShadeWindowManager(
         if (hideJob?.isActive == true) return
         detachStatusBarBlocker()
         viewModel.close()
-        // Plus: the blur eases out with the panel.
-        rampBlur(0, 240L)
+        // The panel has usually left already (swipe up, back, scrim): then the blur is already gone and
+        // the window can go at once, so nothing blurred lingers and touches reach the app straight away.
+        val panelGone = com.supershade.plus.ShadeDragLink.fraction.value > 0.9f
+        rampBlur(0, if (panelGone) 50L else 200L)
         val viewToRemove = overlayView
         val ownerToStop = lifecycleOwner
         hideJob = scope.launch {
-            delay(260L)
+            delay(if (panelGone) 40L else 230L)
+            com.supershade.plus.ShadeDragLink.fraction.value = 0f
             blurAnimator?.cancel()
             blurAnimator = null
             if (viewToRemove != null) {

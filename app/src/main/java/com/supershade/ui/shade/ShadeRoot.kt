@@ -230,6 +230,11 @@ fun ShadeRoot(
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     val screenHeightPx = with(density) { screenHeightDp.toPx() }.coerceAtLeast(1f)
+    // The blur behind the shade follows the panel up (the window manager reads this), so it is gone when the panel is.
+    LaunchedEffect(dragOffset, screenHeightPx) {
+        androidx.compose.runtime.snapshotFlow { (-dragOffset.value / screenHeightPx).coerceIn(0f, 1f) }
+            .collect { com.supershade.plus.ShadeDragLink.fraction.value = it }
+    }
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val velocityThresholdPxPerSec = with(density) { 850.dp.toPx() }
     val maxHorizontalPanPx = with(density) { 60.dp.toPx() }
@@ -302,6 +307,13 @@ fun ShadeRoot(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (isEditingTiles) return Offset.Zero
                 val dy = available.y
+                // The shade is partly pulled up: a downward drag brings it back before anything scrolls.
+                if (dy > 0f && dragOffset.value < 0f) {
+                    val back = minOf(dy, -dragOffset.value)
+                    val target = dragOffset.value + back
+                    coroutineScope.launch { dragOffset.snapTo(target) }
+                    return Offset(0f, back)
+                }
                 // Swiping UP in Together mode while Quick Settings is expanded:
                 if (dy < -12f && isTogether && isQsExpanded) {
                     haptics.sheetDetent()
@@ -320,6 +332,14 @@ fun ShadeRoot(
                     viewModel.setQsExpanded(true)
                     return Offset(0f, dy)
                 }
+                // Upward drag the page could not use (the list is at its end, or the page does not scroll):
+                // the whole shade follows the finger up, so a swipe up closes it from anywhere on the page,
+                // not only from the header and the bottom bar.
+                if (dy < 0f && source == NestedScrollSource.UserInput && !(isTogether && isQsExpanded)) {
+                    val target = (dragOffset.value + dy).coerceAtMost(0f)
+                    coroutineScope.launch { dragOffset.snapTo(target) }
+                    return Offset(0f, dy)
+                }
                 return Offset.Zero
             }
 
@@ -328,8 +348,20 @@ fun ShadeRoot(
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (dragOffset.value < 0f) {
-                    dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+                val pulled = dragOffset.value
+                if (pulled < 0f) {
+                    val flungUp = available.y < -velocityThresholdPxPerSec * 0.6f && pulled < -(12f * density.density)
+                    if (flungUp || pulled < -dismissThresholdPx) {
+                        haptics.sheetDetent()
+                        dragOffset.animateTo(
+                            targetValue = -screenHeightPx,
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
+                            initialVelocity = available.y.coerceIn(-5000f * density.density, -600f * density.density),
+                        )
+                        onDismiss()
+                    } else {
+                        dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+                    }
                 }
                 return Velocity.Zero
             }
@@ -638,13 +670,8 @@ fun ShadeRoot(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (state.theme == ShadeTheme.OneUI) {
-                                        // One UI 8.5 puts the carrier row inside the status-bar zone itself.
-                                        Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                                    } else Modifier.displayCutoutPadding()
-                                )
-                                .then(if (state.theme == ShadeTheme.OneUI) Modifier else Modifier.statusBarsPadding())
+                                .displayCutoutPadding()
+                                .statusBarsPadding()
                                 .navigationBarsPadding(),
                         ) {
                         // Top Status Bar (Clock, Battery, Lock, Settings, Power, Edit)

@@ -124,25 +124,39 @@ class ShadeService : Service() {
             }
             .launchIn(scope)
 
-        // Show ambient media card when track changes and shade is closed
+        // Show the ambient media card when a NEW track starts and the shade is closed. Not on every
+        // play/pause (resuming the same song is not news), and a track whose artist arrives a moment
+        // after its title is one pop-up, not two.
         var lastMediaKey: Pair<String, String>? = null
+        var mediaPopupJob: kotlinx.coroutines.Job? = null
         combine(shadeViewModel.state.map { it.media }, settings.ambientMediaWidgetEnabled) { media, ambientEnabled ->
             media to ambientEnabled
         }
         .onEach { (media, ambientEnabled) ->
-            if (ambientEnabled && media != null && media.isPlaying && !shadeViewModel.state.value.isOpen) {
-                val key = media.title to media.artist
-                if (key != lastMediaKey && media.title.isNotBlank()) {
-                    lastMediaKey = key
-                    headsUpOverlay.showMedia(
-                        media = media,
-                        onPlayPause = { shadeViewModel.mediaPlayPause() },
-                        onSkipNext = { shadeViewModel.mediaSkipNext() },
-                        onSkipPrevious = { shadeViewModel.mediaSkipPrevious() },
-                    )
-                }
-            } else if (media == null || !media.isPlaying) {
+            if (media == null) {
+                // The player is gone: the next song it plays is new again.
                 lastMediaKey = null
+                mediaPopupJob?.cancel()
+            } else if (ambientEnabled && media.isPlaying && media.title.isNotBlank()) {
+                val key = media.title to media.artist
+                if (key != lastMediaKey) {
+                    lastMediaKey = key
+                    mediaPopupJob?.cancel()
+                    mediaPopupJob = scope.launch {
+                        kotlinx.coroutines.delay(1_200L)
+                        val now = shadeViewModel.state.value.media
+                        if (now != null && now.isPlaying && now.title == media.title &&
+                            !shadeViewModel.state.value.isOpen
+                        ) {
+                            headsUpOverlay.showMedia(
+                                media = now,
+                                onPlayPause = { shadeViewModel.mediaPlayPause() },
+                                onSkipNext = { shadeViewModel.mediaSkipNext() },
+                                onSkipPrevious = { shadeViewModel.mediaSkipPrevious() },
+                            )
+                        }
+                    }
+                }
             }
         }
         .launchIn(scope)
