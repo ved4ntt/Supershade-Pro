@@ -519,7 +519,9 @@ fun NotificationCard(
                             appName = if (notification.isConversation && notification.conversationTitle != null)
                                 "$appName \u00B7 ${notification.conversationTitle}" else appName,
                             expanded = expanded,
-                            canExpand = notification.actions.isNotEmpty() || notification.picture != null || displayText.length > 50,
+                            canExpand = notification.actions.isNotEmpty() || notification.picture != null ||
+                                displayText.length > 50 || notification.messageLines.size > 1,
+                            lines = notification.messageLines,
                             isPinned = isPinned,
                             isOngoing = notification.isOngoing,
                             isVip = notification.isVipAlert,

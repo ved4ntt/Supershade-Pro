@@ -29,6 +29,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import com.supershade.plus.ShadeDragLink
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
@@ -187,6 +192,13 @@ fun OneUiNotificationPanel(
     val gap = if (compact) 6.dp else 8.dp
 
     if (lazy) {
+        val listState = rememberLazyListState()
+        // Tell the shade whether this list can scroll: when it can't, a swipe up anywhere closes the shade.
+        LaunchedEffect(listState) {
+            snapshotFlow { listState.canScrollForward || listState.canScrollBackward }
+                .collect { ShadeDragLink.feedScrollable.value = it }
+        }
+        DisposableEffect(Unit) { onDispose { ShadeDragLink.feedScrollable.value = true } }
         Box(modifier) {
             Column(Modifier.fillMaxSize()) {
                 categoryBar?.invoke()
@@ -194,6 +206,7 @@ fun OneUiNotificationPanel(
                     EmptyState(actions, Modifier.weight(1f).fillMaxWidth())
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),

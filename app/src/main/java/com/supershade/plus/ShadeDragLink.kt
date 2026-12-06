@@ -9,4 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object ShadeDragLink {
     val fraction = MutableStateFlow(0f)
+
+    /**
+     * Whether the notification list can scroll at all. When it can't (a few short cards), a swipe
+     * up anywhere on the page closes the shade, handled by the shade itself instead of the list.
+     */
+    val feedScrollable = MutableStateFlow(true)
 }

@@ -528,7 +528,10 @@ fun ShadeRoot(
                                     val isTouchOverScrollableFeed = !isTouchInHomeBarZone &&
                                                                     down.position.y >= headerZonePx &&
                                                                     down.position.y <= (size.height - bottomHomeZonePx) &&
-                                                                    (hasNotifications || (isTogether && !isQsExpanded) ||
+                                                                    ((hasNotifications &&
+                                                                        (state.theme != ShadeTheme.OneUI || state.activePanel != ShadePanel.NOTIFICATIONS || isTogether ||
+                                                                            com.supershade.plus.ShadeDragLink.feedScrollable.value)) ||
+                                                                     (isTogether && !isQsExpanded) ||
                                                                      (state.theme == ShadeTheme.OneUI && state.activePanel == ShadePanel.QUICK_SETTINGS))
 
                                     while (true) {

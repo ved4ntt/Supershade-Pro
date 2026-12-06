@@ -53,6 +53,8 @@ fun RowScope.OneUiNotificationBody(
     isOngoing: Boolean,
     isVip: Boolean,
     onToggleExpand: () -> Unit,
+    /** Every message of the conversation; shown one per line once the card is expanded. */
+    lines: List<String> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -106,7 +108,21 @@ fun RowScope.OneUiNotificationBody(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (text.isNotBlank()) {
+        if (expanded && lines.size > 1) {
+            // Every message of the conversation, not just the newest.
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                lines.takeLast(12).forEach { line ->
+                    Text(
+                        text = line,
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else if (text.isNotBlank()) {
             Text(
                 text = text,
                 color = scheme.onSurfaceVariant,

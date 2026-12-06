@@ -914,6 +914,7 @@ class HeadsUpOverlay(
                         priority = notification.isConversation || notification.isVipAlert || notification.otpCode != null,
                         actions = notification.actions,
                         expanded = expandedPill,
+                        lines = notification.messageLines,
                         onOpenSettings = { isSettingsMode = true },
                         onAction = { action ->
                             haptics.tileToggleOn()

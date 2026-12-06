@@ -147,12 +147,13 @@ internal fun oneUiGlassScheme(cs: ColorScheme, blurOn: Boolean): ColorScheme {
 
     return if (dark) {
         cs.copy(
-            surfaceContainerLowest = g(Color(0xFF14131C), 0.22f),
-            surfaceContainerLow = g(Color(0xFF1C1B26), 0.32f),
-            surfaceContainer = g(Color(0xFF282734), 0.44f),
-            surfaceContainerHigh = g(Color(0xFF32313F), 0.54f),
-            surfaceContainerHighest = g(Color(0xFF3C3B4B), 0.62f),
-            surfaceVariant = g(Color(0xFF32313F), 0.52f),
+            // Light, thin glass: the blurred wallpaper reads through (the old values were a heavy dark slab).
+            surfaceContainerLowest = g(Color(0xFF55556A), 0.10f),
+            surfaceContainerLow = g(Color(0xFF55556A), 0.16f),
+            surfaceContainer = g(Color(0xFF5A5A70), 0.24f),
+            surfaceContainerHigh = g(Color(0xFF626278), 0.32f),
+            surfaceContainerHighest = g(Color(0xFF6C6C82), 0.40f),
+            surfaceVariant = g(Color(0xFF5A5A70), 0.28f),
             outlineVariant = Color.White.copy(alpha = 0.22f),
         )
     } else {

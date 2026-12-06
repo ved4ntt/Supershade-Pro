@@ -69,6 +69,7 @@ fun OneUiHeadsUpBody(
     onAction: (NotificationAction) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    lines: List<String> = emptyList(),
 ) {
     val t = oneUiTokens()
     val shape = RoundedCornerShape(oneUiHeadsUpCorner(expanded))
@@ -82,27 +83,27 @@ fun OneUiHeadsUpBody(
     val heading = title.ifBlank { appName }
 
     if (!expanded) {
-        // A small pill: it is only as wide as what it says.
+        // A small pill, like One UI 8.5's: about 36dp tall and only as wide as what it says.
         Row(
             modifier = modifier
-                .widthIn(max = 380.dp)
+                .widthIn(max = 310.dp)
                 .popupSurface(shape, fill, priority)
-                .padding(start = 10.dp, end = 20.dp, top = 9.dp, bottom = 9.dp),
+                .padding(start = 6.dp, end = 16.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeadsUpIcon(appIcon, largeIcon, appName, ink, 38)
-            Spacer(Modifier.width(10.dp))
+            HeadsUpIcon(appIcon, largeIcon, appName, ink, 26)
+            Spacer(Modifier.width(9.dp))
             Text(
                 text = heading,
                 color = ink,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (text.isNotBlank()) {
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = text.replace('\n', ' '),
                     color = inkDim,
@@ -138,7 +139,18 @@ fun OneUiHeadsUpBody(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (text.isNotBlank()) {
+                if (lines.size > 1) {
+                    lines.takeLast(4).forEach { line ->
+                        Text(
+                            text = line,
+                            color = inkDim,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else if (text.isNotBlank()) {
                     Text(
                         text = text,
                         color = inkDim,
