@@ -111,6 +111,7 @@ import com.supershade.domain.tile.humanizeTileLabel
 import com.supershade.haptics.LocalSuperHaptics
 import com.supershade.haptics.SuperHaptics
 import com.supershade.plus.MediaOutputPanel
+import com.supershade.plus.PlusSettings
 import com.supershade.settings.DeviceControlMode
 import com.supershade.ui.shade.tileIcon
 import kotlin.math.roundToInt
@@ -154,7 +155,13 @@ private class PanelParts(
     val wideBottom: List<TileDefinition>,
 )
 
-private fun partition(tiles: List<TileDefinition>, order: List<String>, maxTop: Int): PanelParts {
+private fun partition(
+    tiles: List<TileDefinition>,
+    order: List<String>,
+    maxTop: Int,
+    wide: Set<String>,
+    compact: Set<String>,
+): PanelParts {
     val top = tiles
         .filter { it.idKey() in order }
         .distinctBy { it.idKey() }
@@ -167,12 +174,14 @@ private fun partition(tiles: List<TileDefinition>, order: List<String>, maxTop: 
     moon?.let { used.add(it.id) }
     sound?.let { used.add(it.id) }
     val rest = tiles.filter { it.id !in used }
+    // A tile is a wide pill when the user made it one, or when it has a long name and the user didn't shrink it.
+    fun isWide(t: TileDefinition) = t.id in wide || (t.idKey() in WideBottomIds && t.id !in compact)
     return PanelParts(
         wideTop = top,
         moon = moon,
         sound = sound,
-        grid = rest.filter { it.idKey() !in WideBottomIds },
-        wideBottom = rest.filter { it.idKey() in WideBottomIds },
+        grid = rest.filter { !isWide(it) },
+        wideBottom = rest.filter { isWide(it) },
     )
 }
 
@@ -207,11 +216,35 @@ fun OneUiControlPanel(
     val haptics = LocalSuperHaptics.current ?: remember(ctx) { SuperHaptics(ctx) }
     val t = oneUiTokens()
     val useVertical = verticalSliders && !compact && !isEditing
-    val parts = remember(tiles, useVertical) {
+    // The user's layout: tiles made wide or compact, and sections switched off (edit mode).
+    var wideSet by remember { mutableStateOf(PlusSettings.oneUiStringSet(ctx, "oneui_wide_tiles")) }
+    var compactSet by remember { mutableStateOf(PlusSettings.oneUiStringSet(ctx, "oneui_compact_tiles")) }
+    var hidden by remember { mutableStateOf(PlusSettings.oneUiStringSet(ctx, "oneui_hidden_sections")) }
+    fun toggleSize(tile: TileDefinition, currentlyWide: Boolean) {
+        if (currentlyWide) {
+            wideSet = wideSet - tile.id
+            compactSet = compactSet + tile.id
+        } else {
+            compactSet = compactSet - tile.id
+            wideSet = wideSet + tile.id
+        }
+        PlusSettings.putOneUiStringSet(ctx, "oneui_wide_tiles", wideSet)
+        PlusSettings.putOneUiStringSet(ctx, "oneui_compact_tiles", compactSet)
+    }
+    fun toggleSection(name: String) {
+        hidden = if (name in hidden) hidden - name else hidden + name
+        PlusSettings.putOneUiStringSet(ctx, "oneui_hidden_sections", hidden)
+    }
+    val showBrightness = "brightness" !in hidden
+    val showVolume = "volume" !in hidden
+    val showMedia = "media" !in hidden
+    val parts = remember(tiles, useVertical, wideSet, compactSet) {
         partition(
             tiles,
             if (useVertical) TopOrderVertical else TopOrderHorizontal,
             if (useVertical) 4 else 2,
+            wideSet,
+            compactSet,
         )
     }
     var showAdd by remember { mutableStateOf(false) }
@@ -279,11 +312,12 @@ fun OneUiControlPanel(
                 onTileLongClick = onTileLongClick,
                 onMoveTile = onMoveTile,
                 onRemoveTile = onRemoveTile,
+                onToggleSize = { toggleSize(it, false) },
                 haptics = haptics,
             )
         }
 
-        if (!useVertical) {
+        if (!useVertical && showBrightness) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(PanelGap),
@@ -311,7 +345,7 @@ fun OneUiControlPanel(
         }
 
         if (!compact) {
-            if (!useVertical) {
+            if (!useVertical && showVolume) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(PanelGap),
@@ -334,7 +368,9 @@ fun OneUiControlPanel(
                 }
             }
 
-            if (hasMedia) mediaContent() else PlayMusicBar(onDismissShade)
+            if (showMedia) {
+                if (hasMedia) mediaContent() else PlayMusicBar(onDismissShade)
+            }
 
             parts.wideBottom.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PanelGap)) {
@@ -355,6 +391,12 @@ fun OneUiControlPanel(
                                             .align(Alignment.TopStart)
                                             .offset(2.dp, (-2).dp),
                                     ) { onRemoveTile(tile.id) }
+                                    SizeBadge(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset((-2).dp, (-2).dp),
+                                        wide = true,
+                                    ) { toggleSize(tile, true) }
                                 }
                             }
                         }
@@ -386,8 +428,25 @@ fun OneUiControlPanel(
                     Spacer(Modifier.width(10.dp))
                     GlassButton(Icons.Default.RestartAlt, "Reset") {
                         haptics.sheetDetent()
+                        wideSet = emptySet()
+                        compactSet = emptySet()
+                        hidden = emptySet()
+                        PlusSettings.putOneUiStringSet(ctx, "oneui_wide_tiles", wideSet)
+                        PlusSettings.putOneUiStringSet(ctx, "oneui_compact_tiles", compactSet)
+                        PlusSettings.putOneUiStringSet(ctx, "oneui_hidden_sections", hidden)
                         onResetTiles()
                     }
+                }
+                // Which parts of the panel are shown.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    SectionChip("Brightness", showBrightness) { toggleSection("brightness") }
+                    SectionChip("Volume", showVolume) { toggleSection("volume") }
+                    SectionChip("Media", showMedia) { toggleSection("media") }
                 }
                 AnimatedVisibility(
                     visible = showAdd,
@@ -663,6 +722,7 @@ private fun TileGridCard(
     onTileLongClick: (TileDefinition) -> Unit,
     onMoveTile: (Int, Int) -> Unit,
     onRemoveTile: (String) -> Unit,
+    onToggleSize: (TileDefinition) -> Unit,
     haptics: SuperHaptics,
 ) {
     if (grid.isEmpty() && !isEditing) return
@@ -682,6 +742,7 @@ private fun TileGridCard(
                 master = master,
                 onMoveTile = onMoveTile,
                 onRemoveTile = onRemoveTile,
+                onToggleSize = onToggleSize,
                 haptics = haptics,
             )
             pages.size <= 1 -> TileRows(grid, onTileClick, onTileLongClick)
@@ -771,6 +832,7 @@ private fun EditableTileGrid(
     master: List<TileDefinition>,
     onMoveTile: (Int, Int) -> Unit,
     onRemoveTile: (String) -> Unit,
+    onToggleSize: (TileDefinition) -> Unit,
     haptics: SuperHaptics,
 ) {
     val t = oneUiTokens()
@@ -881,6 +943,12 @@ private fun EditableTileGrid(
                                 .align(Alignment.TopStart)
                                 .offset((-6).dp, (-6).dp),
                         ) { onRemoveTile(tile.id) }
+                        SizeBadge(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(6.dp, (-6).dp),
+                            wide = false,
+                        ) { onToggleSize(tile) }
                     }
                     Spacer(Modifier.height(5.dp))
                     Text(
@@ -1365,6 +1433,51 @@ private fun DeviceControlRow(
         ) {
             Icon(Icons.Outlined.Speaker, contentDescription = null, tint = t.ink, modifier = Modifier.size(26.dp))
         }
+    }
+}
+
+/** Edit mode: makes a tile a wide pill (or a round tile again). */
+@Composable
+private fun SizeBadge(modifier: Modifier, wide: Boolean, onClick: () -> Unit) {
+    val t = oneUiTokens()
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = if (wide) "Make this tile small" else "Make this tile wide" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = Color(0xFF1B1B22),
+            modifier = Modifier
+                .size(14.dp)
+                .graphicsLayer { rotationZ = if (wide) 45f else 0f },
+        )
+    }
+}
+
+/** Edit mode: a part of the panel that can be shown or hidden. */
+@Composable
+private fun SectionChip(text: String, shown: Boolean, onClick: () -> Unit) {
+    val t = oneUiTokens()
+    Row(
+        modifier = Modifier
+            .oneUiGlass(RoundedCornerShape(50), t, fill = if (shown) t.circleOn else t.pill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (shown) text else "$text (hidden)",
+            color = if (shown) t.iconOn else t.ink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 

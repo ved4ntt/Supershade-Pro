@@ -35,6 +35,15 @@ Kotlin + Jetpack Compose + Koin + Shizuku. Project at `~/projects/SuperShade/`.
 
 ## Session History (newest first)
 
+### One UI 8.5 shade rebuild (new `ui/shade/oneui/` package)
+- New: `OneUiGlass` (glass tokens, panel wash, iridescent glow), `OneUiHeader`, `OneUiControlPanel` (wide pills, 4x2 tile container, light pill sliders, edit mode with drag-reorder, per-tile wide/small, section toggles), `OneUiNotificationPanel` + `OneUiNotificationBody` (Live / Priority sections, floating Notification settings / Clear pills, all messages of a conversation when expanded), `OneUiHeadsUp` (small pill; hold or pull down to expand with actions), `OneUiShadeContent` (Separate + Together glue).
+- ShadeRoot: OneUI theme routes to the new panels; blur-follows-panel via `plus/ShadeDragLink`; nested-scroll swipe-up closes from anywhere; `feedScrollable` lets the root gesture close a short list.
+- HeadsUpOverlay: respects the SuperShade on/off switch (the accessibility service ignored it), dedupes the double show from two services, dark mode honoured.
+- ShadeService: media pop-up only for a NEW track (debounced), not on every play/pause.
+- ShadeNotification: `messageLines` (MessagingStyle messages / inbox lines).
+- SuperShadeAccessibilityService: brightness scrub no longer steals a diagonal pull.
+- Not compiled by the assistant (no Android toolchain): tree-sitter syntax-checked only. Run check-build.
+
 ### 2026-10-06 — Antigravity (Gemini 3.8 Flash) — v1.9.36
 
 **Done:**

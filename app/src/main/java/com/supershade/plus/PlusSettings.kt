@@ -49,6 +49,14 @@ object PlusSettings {
     /** The category tabs above the One UI 8.5 notification panel (the stock panel has none). */
     fun oneUiCategoryTabs(context: Context) = prefs(context).getBoolean(ONEUI_CATEGORY_TABS, false)
 
+    /** Small string sets for the One UI 8.5 panel layout (wide tiles, compact tiles, hidden sections). */
+    fun oneUiStringSet(context: Context, key: String): Set<String> =
+        prefs(context).getStringSet(key, emptySet())?.toSet() ?: emptySet()
+
+    fun putOneUiStringSet(context: Context, key: String, value: Set<String>) {
+        prefs(context).edit().putStringSet(key, HashSet(value)).apply()
+    }
+
     /** The "active apps" button, and the list of background apps with Stop. */
     fun activeApps(context: Context) = prefs(context).getBoolean(ACTIVE_APPS, true)
 

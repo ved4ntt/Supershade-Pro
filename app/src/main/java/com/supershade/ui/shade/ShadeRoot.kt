@@ -1456,7 +1456,8 @@ fun ShadeRoot(
                         onClearUndo = { viewModel.clearUndoNotification() },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (oneUiMode) 104.dp else 36.dp),
+                            // One UI: above the "Notification settings" / "Clear" pills, not on top of them.
+                            .padding(bottom = if (oneUiMode) (if (state.showPanelSwitcherPill) 196.dp else 150.dp) else 36.dp),
                     )
                 }
             }
