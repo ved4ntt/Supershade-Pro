@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.supershade.plus.BlurSupport
@@ -182,6 +186,27 @@ fun OneUiGlassTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/**
+ * Fades the bottom edge of scrolling content out, so a list or panel ends softly instead of being
+ * cut off mid-card by whatever sits under it.
+ */
+fun Modifier.fadeBottomEdge(height: Dp = 26.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val h = height.toPx().coerceAtMost(size.height)
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Black, Color.Transparent),
+                startY = size.height - h,
+                endY = size.height,
+            ),
+            topLeft = Offset(0f, size.height - h),
+            size = Size(size.width, h),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 /** The pastel lavender → sky → mint of One UI 8.5's priority notifications and pop-ups. */
 object OneUiIridescent {

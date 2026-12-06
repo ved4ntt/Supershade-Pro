@@ -223,12 +223,8 @@ class HeadsUpOverlay(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            @Suppress("DEPRECATION")
-            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            val density = context.resources.displayMetrics.density
-            blurBehindRadius = (22 * density).toInt().coerceIn(50, 90)
-        }
+        // No blur behind the pop-up window: it spans the screen width, so the blur showed as a hazy band
+        // (the whole screen looked slightly blurred) around a small pill. The pill draws its own glass.
     }
 
     /**

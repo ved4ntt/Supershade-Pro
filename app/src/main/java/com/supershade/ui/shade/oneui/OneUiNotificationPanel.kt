@@ -199,8 +199,8 @@ fun OneUiNotificationPanel(
                 .collect { ShadeDragLink.feedScrollable.value = it }
         }
         DisposableEffect(Unit) { onDispose { ShadeDragLink.feedScrollable.value = true } }
-        Box(modifier) {
-            Column(Modifier.fillMaxSize()) {
+        Column(modifier) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
                 categoryBar?.invoke()
                 if (blocks.isEmpty()) {
                     EmptyState(actions, Modifier.weight(1f).fillMaxWidth())
@@ -209,8 +209,9 @@ fun OneUiNotificationPanel(
                         state = listState,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 96.dp),
+                            .fillMaxWidth()
+                            .fadeBottomEdge(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         items(blocks, key = { it.key }) { block ->
@@ -219,7 +220,8 @@ fun OneUiNotificationPanel(
                     }
                 }
             }
-            BottomBar(canClear, actions, Modifier.align(Alignment.BottomCenter))
+            // Its own row under the list (not floating over it), so it can never sit on top of a card.
+            BottomBar(canClear, actions, Modifier)
         }
     } else {
         Column(
@@ -388,7 +390,7 @@ private fun BottomBar(canClear: Boolean, actions: OneUiFeedActions, modifier: Mo
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -431,9 +433,9 @@ private fun BarChip(text: String, onClick: () -> Unit, onLongClick: (() -> Unit)
                 fill = if (t.dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.62f),
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }

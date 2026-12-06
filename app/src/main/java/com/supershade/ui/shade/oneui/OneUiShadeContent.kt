@@ -190,6 +190,7 @@ fun OneUiShadePage(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .fadeBottomEdge()
                 .nestedScroll(nestedScroll)
                 .verticalScroll(rememberScrollState()),
         ) {
