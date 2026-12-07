@@ -16,8 +16,9 @@
 
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- No REQUEST_INSTALL_PACKAGES / CAMERA: the updater only downloads the APK (the user installs it), and
+         the torch needs no camera permission. Install-packages + accessibility + overlay is exactly the
+         combination Play Protect flags as a dropper, so it stays out. -->
 
     <!-- Granted via Shizuku or system Settings -->
     <uses-permission android:name="android.permission.STATUS_BAR" />

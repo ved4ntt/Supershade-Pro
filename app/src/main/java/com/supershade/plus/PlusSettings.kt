@@ -30,6 +30,7 @@ object PlusSettings {
     const val MINIMAL_SLIDERS = "minimal_sliders"
     const val ONEUI_VERTICAL_SLIDERS = "oneui_vertical_sliders"
     const val ONEUI_CATEGORY_TABS = "oneui_category_tabs"
+    const val PAYMENT_SAFE = "payment_safe_mode"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -45,6 +46,9 @@ object PlusSettings {
 
     /** One UI 8.5 quick panel with tall vertical sliders on the left and wide pills on the right. */
     fun oneUiVerticalSliders(context: Context) = prefs(context).getBoolean(ONEUI_VERTICAL_SLIDERS, false)
+
+    /** Take every SuperShade window down while a payment or banking app is in front. */
+    fun paymentSafe(context: Context) = prefs(context).getBoolean(PAYMENT_SAFE, true)
 
     /** The category tabs above the One UI 8.5 notification panel (the stock panel has none). */
     fun oneUiCategoryTabs(context: Context) = prefs(context).getBoolean(ONEUI_CATEGORY_TABS, false)
