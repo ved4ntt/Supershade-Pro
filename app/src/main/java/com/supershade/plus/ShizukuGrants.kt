@@ -38,7 +38,6 @@ object ShizukuGrants {
         // App-op permissions.
         step("Draw over other apps", "appops", "set", pkg, "SYSTEM_ALERT_WINDOW", "allow")
         step("Modify system settings", "appops", "set", pkg, "WRITE_SETTINGS", "allow")
-        step("Install updates", "appops", "set", pkg, "REQUEST_INSTALL_PACKAGES", "allow")
         step("Run in the background", "cmd", "deviceidle", "whitelist", "+$pkg")
         step("Unrestricted battery", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "allow")
         // Notification access and Do Not Disturb access.

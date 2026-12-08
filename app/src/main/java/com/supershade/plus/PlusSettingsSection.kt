@@ -137,6 +137,16 @@ fun PlusSettingsSection(shizukuConnected: Boolean) {
                 PlusSettings.put(context, PlusSettings.ONEUI_CATEGORY_TABS, it)
             }
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            var paymentSafe by remember { mutableStateOf(PlusSettings.paymentSafe(context)) }
+            SwitchRow(
+                "Payment-safe mode",
+                "Payment and banking apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) refuse to work, or ignore taps, while another app has a window on top of them. With this on, SuperShade takes its edge touch strip and pop-ups down while one of them is open, and puts them back when you leave.",
+                paymentSafe,
+            ) {
+                paymentSafe = it
+                PlusSettings.put(context, PlusSettings.PAYMENT_SAFE, it)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
             var shadeBlur by remember { mutableIntStateOf(PlusSettings.backdropBlur(context)) }
             SliderRow(
                 "Background blur",

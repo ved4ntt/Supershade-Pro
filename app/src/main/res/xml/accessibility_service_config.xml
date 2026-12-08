@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The lean accessibility configuration. Payment and banking apps warn about accessibility services that can
+  watch key presses or list every window; SuperShade only needs to know which app came to the front and to
+  place its touch strip, so those two capabilities are not declared. Good Lock one-hand keys and the
+  "system shade appeared" fallback need them: accessibility_service_config_full.xml has them back.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="false"
-    android:canRequestFilterKeyEvents="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="50" />

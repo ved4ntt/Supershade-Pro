@@ -262,19 +262,20 @@ fun GroupedNotificationCard(
         val isSwiping = !swipeState.isAtRest
         val cardScale = (1.0f - dragProgress * 0.04f).coerceIn(0.95f, 1.0f)
         val cardAlpha = if (dragProgress > 0.75f) (1f - (dragProgress - 0.75f) * 2.5f).coerceIn(0.4f, 1.0f) else 1.0f
-        val cardElevation = (dragProgress * 8f).dp
+        // One UI glass is translucent: a shadow would show through it, so it stays flat.
+        val cardElevation = if (shadeTheme is ShadeTheme.OneUI) 0.dp else (dragProgress * 8f).dp
 
         val baseThemeShape = when (shadeTheme) {
             is ShadeTheme.Cyberpunk -> ChamferedCornerShape(10.dp)
             is ShadeTheme.Nothing -> RoundedCornerShape(16.dp)
             is ShadeTheme.Pixel -> RoundedCornerShape(26.dp)
             is ShadeTheme.PureMaterial -> RoundedCornerShape(24.dp)
-            is ShadeTheme.OneUI -> RoundedCornerShape(24.dp)
+            is ShadeTheme.OneUI -> RoundedCornerShape(26.dp)
             else -> shapes.card
         }
 
         val dynamicCardShape = if (isSwiping && dragProgress > 0.05f && baseThemeShape is RoundedCornerShape) {
-            RoundedCornerShape(24.dp + (dragProgress * 6f).dp)
+            RoundedCornerShape(if (shadeTheme is ShadeTheme.OneUI) 26.dp else 24.dp + (dragProgress * 6f).dp)
         } else {
             baseThemeShape
         }
@@ -373,12 +374,14 @@ fun GroupedNotificationCard(
                         onLongClick = { showSettingsMenu = true },
                     ),
             ) {
-                val hPadding = if (compact) 10.dp else 14.dp
-                val vPadding = if (compact) 6.dp else 12.dp
-                val iconBoxSize = if (compact) 30.dp else 38.dp
-                val iconRadius = if (compact) 8.dp else 12.dp
-                val iconImgSize = if (compact) 26.dp else 34.dp
-                val columnSpacing = if (compact) 9.dp else 12.dp
+                // One UI 8.5 cards are slim, like the single cards: 40dp icon, tight padding.
+                val slim = shadeTheme is ShadeTheme.OneUI && !compact
+                val hPadding = if (compact) 10.dp else if (slim) 12.dp else 14.dp
+                val vPadding = if (compact) 6.dp else if (slim) 8.dp else 12.dp
+                val iconBoxSize = if (compact) 30.dp else if (slim) 38.dp else 38.dp
+                val iconRadius = if (compact) 8.dp else if (slim) 14.dp else 12.dp
+                val iconImgSize = if (compact) 26.dp else if (slim) 34.dp else 34.dp
+                val columnSpacing = if (compact) 9.dp else if (slim) 10.dp else 12.dp
                 val iconShape = when (shadeTheme) {
                     is ShadeTheme.Cyberpunk -> ChamferedCornerShape(if (compact) 4.dp else 6.dp)
                     is ShadeTheme.Nothing -> RoundedCornerShape(if (compact) 6.dp else 8.dp)

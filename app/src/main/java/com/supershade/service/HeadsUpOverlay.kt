@@ -231,7 +231,7 @@ class HeadsUpOverlay(
      * Displays a peek card for [notification].
      */
     fun show(notification: ShadeNotification, autoDismissMs: Long = 4_500L) {
-        if (!active) return
+        if (!active || com.supershade.plus.PaymentSafeMode.active) return
         // The shade service and the accessibility service both listen; one notification, one pop-up
         // (a second show() would tear the first down and replay its entrance: a visible flicker).
         val nowMs = android.os.SystemClock.uptimeMillis()
@@ -312,6 +312,14 @@ class HeadsUpOverlay(
                                     currentDismissToken = null
                                     handler.removeCallbacksAndMessages(null)
                                 },
+                                onExtendAutoDismiss = { ms ->
+                                    // An expanded One UI pill stays a while, then goes (it used to stay forever).
+                                    val extended = Any()
+                                    currentDismissToken = extended
+                                    handler.postDelayed({
+                                        if (currentDismissToken === extended) dismissAnimated()
+                                    }, ms)
+                                },
                                 onTyping = ::setTyping,
                             )
                         }
@@ -350,7 +358,7 @@ class HeadsUpOverlay(
         onSkipPrevious: () -> Unit,
         autoDismissMs: Long = 6_000L,
     ) {
-        if (!active) return
+        if (!active || com.supershade.plus.PaymentSafeMode.active) return
         // Plus: remembered so a pinned pop-up comes back after a notification's.
         lastMedia = { showMedia(media, onPlayPause, onSkipNext, onSkipPrevious, autoDismissMs) }
         handler.post {
@@ -478,6 +486,14 @@ class HeadsUpOverlay(
         dismissCurrent()
     }
 
+    /** A payment app came to the front: no window of ours may stay over it. */
+    fun dismissForSafeMode() {
+        handler.post {
+            handler.removeCallbacksAndMessages(null)
+            dismissCurrent()
+        }
+    }
+
     /**
      * Plus: the pop-up's window can't take the keyboard (it never takes focus, so it doesn't steal
      * it from the app underneath); while a reply is being typed it takes focus, and gives it back
@@ -543,6 +559,7 @@ class HeadsUpOverlay(
         onDismiss: () -> Unit,
         onSnooze: (Long) -> Unit,
         onPauseAutoDismiss: () -> Unit,
+        onExtendAutoDismiss: (Long) -> Unit = {},
         onTyping: (Boolean) -> Unit = {},
     ) {
         val ctx = LocalContext.current
@@ -590,6 +607,12 @@ class HeadsUpOverlay(
         var expandedPill by remember { mutableStateOf(false) }
         var replyingAction by remember { mutableStateOf<NotificationAction?>(null) }
         var replyText by remember { mutableStateOf("") }
+
+        // The expanded card is not a permanent window: it closes by itself a few seconds after it opened
+        // (the timer is paused while a reply is being written or the settings page is open).
+        LaunchedEffect(expandedPill, replyingAction, isSettingsMode) {
+            if (expandedPill && replyingAction == null && !isSettingsMode) onExtendAutoDismiss(7_000L)
+        }
 
         LaunchedEffect(Unit) { visible = true }
 

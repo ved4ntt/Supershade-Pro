@@ -499,12 +499,12 @@ private fun VerticalTop(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp),
+            .height(300.dp),
         horizontalArrangement = Arrangement.spacedBy(PanelGap),
     ) {
         Column(
             modifier = Modifier
-                .width(72.dp)
+                .width(60.dp)
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(PanelGap),
         ) {
@@ -517,23 +517,23 @@ private fun VerticalTop(
             )
             val moon = parts.moon
             if (moon != null) {
-                OneUiCircleTile(moon, 72.dp, 28.dp, onClick = { onTileClick(moon) }, onLongClick = { onTileLongClick(moon) })
+                OneUiCircleTile(moon, 60.dp, 26.dp, onClick = { onTileClick(moon) }, onLongClick = { onTileLongClick(moon) })
             } else {
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(60.dp))
             }
         }
         Column(
             modifier = Modifier
-                .width(72.dp)
+                .width(60.dp)
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(PanelGap),
         ) {
             VolumeControl(vertical = true, onOpenMixer = onOpenVolumeMixer, modifier = Modifier.weight(1f))
             val sound = parts.sound
             if (sound != null) {
-                OneUiCircleTile(sound, 72.dp, 28.dp, onClick = { onTileClick(sound) }, onLongClick = { onTileLongClick(sound) })
+                OneUiCircleTile(sound, 60.dp, 26.dp, onClick = { onTileClick(sound) }, onLongClick = { onTileLongClick(sound) })
             } else {
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(60.dp))
             }
         }
         Column(
@@ -1179,7 +1179,7 @@ private fun BrightnessControl(
         description = "Brightness",
         vertical = vertical,
         steps = 20,
-        thickness = if (vertical) 72.dp else ControlHeight,
+        thickness = if (vertical) 60.dp else ControlHeight,
         modifier = modifier,
         onIconClick = {
             if (Settings.System.canWrite(ctx)) {
@@ -1250,7 +1250,7 @@ private fun VolumeControl(
         description = "Media volume",
         vertical = vertical,
         steps = maxVol,
-        thickness = if (vertical) 72.dp else ControlHeight,
+        thickness = if (vertical) 60.dp else ControlHeight,
         modifier = modifier,
         onIconClick = { setVolume(if (volume == 0) lastNonZero else 0) },
         onIconLongClick = onOpenMixer,

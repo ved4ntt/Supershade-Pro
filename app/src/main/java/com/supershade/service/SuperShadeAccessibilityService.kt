@@ -78,6 +78,7 @@ class SuperShadeAccessibilityService : AccessibilityService() {
             .map { it.isOpen }
             .distinctUntilChanged()
             .onEach { isOpen ->
+                if (isOpen) lastShadeOpenTimeMs = System.currentTimeMillis()
                 if (isOpen) shadeWindowManager.show() else shadeWindowManager.hide()
             }
             .launchIn(scope)
@@ -128,6 +129,8 @@ class SuperShadeAccessibilityService : AccessibilityService() {
 
     private fun attachAccessibilityTouchCapture() {
         if (touchCaptureView != null) return
+        // Not over a payment app (see trackForegroundApp): it is put back when you leave.
+        if (com.supershade.plus.PaymentSafeMode.active) return
 
         val wm = getSystemService(WindowManager::class.java) ?: return
         windowManager = wm
@@ -299,6 +302,10 @@ class SuperShadeAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!isSuperShadeActive || event == null) return
 
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            trackForegroundApp(event.packageName?.toString().orEmpty())
+        }
+
         when (event.eventType) {
             // Real system shade expansion updates the window list.
             // Guard: require isActive + layer >= 3 to avoid false positives from transient UI.
@@ -429,7 +436,33 @@ class SuperShadeAccessibilityService : AccessibilityService() {
         return super.onGesture(gestureId)
     }
 
+    /**
+     * Payment-safe mode: while a payment or banking app is in front, take down every window SuperShade
+     * keeps on screen (the touch strip along the top edge, the pop-up), and put the strip back after.
+     */
+    private fun trackForegroundApp(pkg: String) {
+        if (pkg.isEmpty() || pkg == "android" || pkg == "com.android.systemui" || pkg == packageName) return
+        if (pkg.contains("inputmethod", ignoreCase = true) || pkg.contains("keyboard", ignoreCase = true)) return
+        // The Home / Recents key hook needed key-event filtering, which the lean accessibility config no longer
+        // declares. Another app coming to the front closes the shade instead (not in the first moments after
+        // it opened, so the app that was underneath settling can't shut it again).
+        if (shadeViewModel.state.value.isOpen && System.currentTimeMillis() - lastShadeOpenTimeMs > 900L) {
+            shadeViewModel.close()
+        }
+        val payment = com.supershade.plus.PaymentSafeMode.matches(this, pkg)
+        if (payment == com.supershade.plus.PaymentSafeMode.active) return
+        com.supershade.plus.PaymentSafeMode.active = payment
+        if (payment) {
+            headsUpOverlay.dismissForSafeMode()
+            detachAccessibilityTouchCapture()
+        } else if (isSuperShadeActive) {
+            attachAccessibilityTouchCapture()
+        }
+    }
+
     private fun openSuperShade(expandQs: Boolean = false) {
+        // Over a payment app the system's own shade is left alone (no overlay of ours on top of it).
+        if (com.supershade.plus.PaymentSafeMode.active) return
         // Collapse native system panel via Shizuku without injecting synthetic BACK keycodes
         scope.launch {
             governor.collapse()
